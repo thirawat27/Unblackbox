@@ -46,11 +46,17 @@ Produce the map using the structure in `references/system-map.md`. Its core piec
 3. **Trace one real flow as a numbered sequence diagram**, then walk through the numbers in text: "Step 3: `middleware/auth.js:4` checks the token..." This is the most valuable part; mental models form around concrete paths, not around boxes.
 4. **Data model** as an ER diagram when the app stores data (`scan_project` generates it), with one sentence per table.
 5. **"Where do I change...? / If X breaks, look at..." table**: the 4 to 6 most likely changes or failures mapped to files. Owners need this most, so keep it even for L0 to L1 (short is fine).
-6. **Concepts you need** for this codebase (3 to 6), each tied to where it appears.
-7. **Danger zones and problems you noticed**: places where a change can silently break things (auth, payments, migrations, shared state, secrets), plus any real bugs or gaps you spotted while reading (missing validation, unfinished payment flow, default secrets). The user can't spot these themselves yet, so pointing them out is part of teaching.
-8. **A predict question to end on**, e.g. "Before we go on, predict: what happens if you click Checkout without logging in?" It turns reading into thinking.
+6. **Run, debug, release**: the owner's operating manual, taken from real files (README, package scripts, Makefile/justfile, `scripts/`, CI workflows, Dockerfile, env vars, git tags):
+   - *Run and test*: the exact commands to build, run and test, and what "working" looks like.
+   - *Debug*: where errors show up (terminal, log file, browser console, dialog), the switches that help (debug/verbose/log-level env vars, flags to turn off caching or JIT, headless or dry-run modes), and an **error message → which part broke → first thing to try** table built from real error strings in the code.
+   - *Hidden steps*: "after you change X you must also do Y" (rebuild a generated file, run a migration, copy a binary, refresh a lock file or bootstrap). These are what bite owners, so hunt for them.
+   - *Release*: how a new version ships (tag, CI workflow, version file that must match, deploy command, update channel), and what to check before and after.
+   Owners need this as much as the architecture, so keep it even for L0 to L1 (commands plus the 2 or 3 most likely errors). If something isn't in the repo (e.g. no release process), say so instead of guessing.
+7. **Concepts you need** for this codebase (3 to 6), each tied to where it appears.
+8. **Danger zones and problems you noticed**: places where a change can silently break things (auth, payments, migrations, shared state, secrets), plus any real bugs or gaps you spotted while reading (missing validation, unfinished payment flow, default secrets). The user can't spot these themselves yet, so pointing them out is part of teaching.
+9. **A predict question to end on**, e.g. "Before we go on, predict: what happens if you click Checkout without logging in?" It turns reading into thinking.
 
-Scale depth to the comprehension level and the project size. For L0 to L1, keep each section short and skip 6 (offer it as the next step); don't skip the diagrams or the where-to-look table. For a large repo, map one area well instead of everything thinly, and say what you didn't cover.
+Scale depth to the comprehension level and the project size. For L0 to L1, keep each section short and skip 7 (offer it as the next step); don't skip the diagrams, the where-to-look table or the run/debug/release section. For a large repo, go deep on one flow but keep the breadth an owner needs: every major part named in one line, and the full run/debug/release section. Depth on one path does not replace knowing how to operate the whole system. Say what you didn't cover.
 
 ### 2. Explain-as-you-go (after you or another AI changed code)
 

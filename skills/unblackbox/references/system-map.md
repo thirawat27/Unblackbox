@@ -8,8 +8,9 @@ Use this for mode 1. Ground every claim in files you actually read. Include `pat
 2. Find entry points: `main`/`index`/`app`/`server` files, route definitions, `scripts` in package.json, Dockerfile `CMD`.
 3. Pick the most important user action (sign-up, create order, send message...) and trace it through the real code.
 4. Note anything touching auth, money, persistent data, external APIs, secrets.
+5. Find how it is operated: README "build/run/test" sections, package scripts, `Makefile`/`justfile`, `scripts/`, `.github/workflows/` (what runs on push, on tag), `Dockerfile`, `CONTRIBUTING`/`RELEASING` docs, version files, git tags. Search the code for error messages users will see and for env vars that switch on debugging (`DEBUG`, `LOG_LEVEL`, `VERBOSE`, `*_TRACE`, `*_DUMP`, `NO_*`, `HEADLESS`...).
 
-The Unblackbox MCP `scan_project` tool returns steps 1 and 2 plus an import graph; still read the key files yourself before explaining them.
+The Unblackbox MCP helps: `scan_project` (stack, scripts, entry points, import graph), `list_env_vars` (every env var with file:line, which reveals debug switches), `git_history` (tags and release commits), `find_risks`. Still read the key files yourself before explaining them.
 
 ## Output structure
 
@@ -64,6 +65,33 @@ erDiagram
 | Add a field to orders | `prisma/schema.prisma` → migrate → `api/orders` | Needs a DB migration |
 | Change who can access X | `lib/auth.ts`, `middleware.ts` | Danger zone |
 
+## Run, debug, release
+**Run and test**
+| Goal | Command | Notes |
+|---|---|---|
+| Install / set up | `npm install` | once, or after dependencies change |
+| Run locally | `npm run dev` → http://localhost:3000 | needs `.env` (see `.env.example`) |
+| Run the tests | `npm test` | must pass before every release |
+
+**When something goes wrong**
+| You see... | It broke in... | First thing to try |
+|---|---|---|
+| `401 Unauthorized` on checkout | login/session (`lib/auth.ts`) | log in again; check `JWT_SECRET` is set |
+| `PrismaClientInitializationError` | database connection | check `DATABASE_URL`, run `npx prisma migrate dev` |
+| White page in the browser | frontend build | open the browser console (F12) for the real error |
+
+Debug switches: `DEBUG=app:*` (verbose logs), `LOG_LEVEL=debug`.
+
+**Hidden steps (easy to forget)**
+- Changed `prisma/schema.prisma`? → run a migration, or the app crashes at start-up.
+- Changed env vars? → update `.env.example` and the hosting dashboard too.
+
+**Release**
+1. Bump the version in `package.json`, push a tag `v1.2.3`.
+2. `.github/workflows/release.yml` runs tests and deploys on that tag.
+3. After deploy: open the site, try the main flow once.
+(If the repo has no release process, say so: "There is no release script; today it ships by ...".)
+
 ## Concepts you need for this codebase
 - **API route**: <plain explanation> — e.g. `src/app/api/orders/route.ts`.
 - **ORM (Prisma)**: ...
@@ -83,7 +111,7 @@ erDiagram
 ## Scaling
 
 - **L0 to L1 or a tiny project:** analogy-based summary, architecture diagram, one flow as a sequence diagram, a data model if the app stores data, a short where-to-look table, danger zones. Offer concepts as the next step.
-- **Large repo:** map the top level in one diagram, then go deep on the area the user cares about. Say which areas you did not cover.
+- **Large repo:** map the top level in one diagram (every major part in one line), go deep on the area the user cares about, and still give the full run/debug/release section for the whole system. Say which areas you did not cover.
 - **Monorepo / multiple services:** one box per service in the big picture, and trace a flow that crosses services.
 
 ## Common mistakes to avoid
@@ -91,3 +119,4 @@ erDiagram
 - Listing every folder ("`utils/` contains utilities"). The reader learns nothing; explain what matters.
 - Generic framework explanations not checked against the code.
 - Diagrams with 20 boxes. If it doesn't fit in 9, it's two diagrams.
+- Explaining how the code works but not how to run, debug or ship it. An owner who understands the architecture but can't tell which layer an error came from, or forgets a rebuild step, is still stuck.
