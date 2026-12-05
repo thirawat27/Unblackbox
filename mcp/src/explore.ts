@@ -10,6 +10,7 @@ import { promisify } from "node:util";
 import { buildImportGraph, CODE_EXT, findEntryPoints, JS_EXT, KNOWN_DEPS, readText, walk, type FileInfo } from "./scan.js";
 import { findDefinitions, importSpecs } from "./languages.js";
 import { DEP_INFO, readPackages } from "./manifests.js";
+import { projectRelative, safeProjectFile } from "./paths.js";
 
 const exec = promisify(execFile);
 
@@ -34,14 +35,14 @@ function lineOf(text: string, index: number): number {
   return n;
 }
 
-const norm = (p: string) => p.split(path.sep).join("/");
 
 // ---------------------------------------------------------------- outline_file
 
 export async function outlineFile(root: string, file: string) {
   const abs = path.resolve(root);
-  const rel = norm(path.isAbsolute(file) ? path.relative(abs, file) : file);
-  const text = await fs.readFile(path.join(abs, rel), "utf8").catch(() => { throw new Error(`File not found: ${rel}`); });
+  const rel = projectRelative(abs, file);
+  const safe = await safeProjectFile(abs, rel).catch((e: Error) => { throw e.message.startsWith("Path is outside") ? e : new Error(`File not found: ${rel}`); });
+  const text = await fs.readFile(safe, "utf8").catch(() => { throw new Error(`File not found: ${rel}`); });
   const lines = text.split("\n");
   const ext = path.extname(rel).toLowerCase();
   const symbols: Array<{ kind: string; name: string; line: number }> = [];
@@ -342,7 +343,7 @@ export async function gitHistory(root: string, opts: { file?: string; limit?: nu
   const git = async (args: string[]) => (await exec("git", args, { cwd: abs, maxBuffer: 20 * 1024 * 1024, windowsHide: true })).stdout;
   try { await git(["rev-parse", "HEAD"]); } catch { throw new Error(`No git history in ${abs} (not a repo, or no commits yet).`); }
   const limit = opts.limit ?? 20;
-  const fileArgs = opts.file ? ["--follow", "--", opts.file] : [];
+  const fileArgs = opts.file ? ["--follow", "--", projectRelative(abs, opts.file)] : [];
   const log = await git(["log", `-n${limit}`, "--date=short", "--pretty=format:%h\t%ad\t%an\t%s", "--shortstat", ...fileArgs]);
   const commits: Array<{ hash: string; date: string; author: string; subject: string; changes?: string }> = [];
   for (const line of log.split("\n")) {
@@ -399,7 +400,7 @@ export async function readingOrder(root: string, max = 15) {
 
 export async function dependencyGraph(root: string, file: string, depth = 1) {
   const abs = path.resolve(root);
-  const rel = norm(path.isAbsolute(file) ? path.relative(abs, file) : file);
+  const rel = projectRelative(abs, file);
   const { files } = await walk(abs, 5000);
   const graph = await buildImportGraph(abs, files);
   if (!files.some((f) => f.path === rel)) throw new Error(`File not found in project: ${rel}`);

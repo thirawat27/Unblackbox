@@ -1,0 +1,10 @@
+{
+  "_comment": "Each eval case's files/ folder is a copy of an example project. `node evals/check.mjs` fails when a copy drifts; `node evals/check.mjs --sync` refreshes the copies.",
+  "beginner-asks-about-login-thai": "examples/shop-app",
+  "explain-change-while-learning": "examples/shop-app",
+  "quiz-on-auth": "examples/shop-app",
+  "tour-for-non-programmer-thai": "examples/shop-app",
+  "short-tour-ends-with-menu": "examples/shop-app",
+  "tour-go-api": "examples/polyglot/go-api",
+  "remembers-shorter-preference": "examples/shop-app"
+}

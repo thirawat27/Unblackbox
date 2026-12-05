@@ -4,6 +4,7 @@ import { execFile } from "node:child_process";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
+import { safeProjectFile } from "./paths.js";
 
 const exec = promisify(execFile);
 
@@ -73,9 +74,10 @@ export async function collectChanges(root: string, opts: { base?: string; maxCha
   let untrackedPreview = "";
   for (const u of untracked.slice(0, 10)) {
     try {
-      const st = await fs.stat(path.join(abs, u));
+      const file = await safeProjectFile(abs, u);
+      const st = await fs.stat(file);
       if (st.size > 200_000) continue;
-      const txt = await fs.readFile(path.join(abs, u), "utf8");
+      const txt = await fs.readFile(file, "utf8");
       untrackedPreview += `\n=== new file (untracked): ${u} ===\n${txt.split("\n").slice(0, 80).join("\n")}\n`;
     } catch { /* binary or unreadable */ }
   }

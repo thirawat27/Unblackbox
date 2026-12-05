@@ -28,7 +28,7 @@ export type Detail = "short" | "normal" | "detailed";
 const INTERVAL_DAYS = [1, 2, 4, 7, 14, 30];
 
 export function conceptKey(name: string): string {
-  return name.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "concept";
+  return name.trim().toLowerCase().normalize("NFC").replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "concept";
 }
 
 function addDays(iso: string, days: number): string {
@@ -44,10 +44,24 @@ async function ensureRoot(root: string) {
 }
 
 export async function loadConcepts(root: string): Promise<ConceptsFile> {
+  const file = path.join(dirOf(root), "concepts.json");
+  let text: string;
+  try { text = await fs.readFile(file, "utf8"); } catch { return { version: 1, concepts: {} }; }
   try {
-    const data = JSON.parse(await fs.readFile(path.join(dirOf(root), "concepts.json"), "utf8"));
-    return { version: 1, concepts: {}, ...data };
-  } catch { return { version: 1, concepts: {} }; }
+    const data: ConceptsFile = { version: 1, concepts: {}, ...JSON.parse(text) };
+    // Older versions dropped combining marks (Thai vowels and tone marks) from keys; re-key from the stored name.
+    for (const [key, c] of Object.entries(data.concepts)) {
+      const fresh = conceptKey(c.name ?? key);
+      if (fresh !== key && !data.concepts[fresh]) { data.concepts[fresh] = c; delete data.concepts[key]; }
+    }
+    return data;
+  } catch {
+    // A broken file (e.g. a hand edit with a typo) must not be silently overwritten by the next save:
+    // keep a copy next to it so nothing the learner recorded is lost.
+    const backup = path.join(dirOf(root), `concepts.broken-${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
+    await fs.copyFile(file, backup).catch(() => { /* best effort */ });
+    return { version: 1, concepts: {} };
+  }
 }
 
 async function saveConcepts(root: string, data: ConceptsFile) {

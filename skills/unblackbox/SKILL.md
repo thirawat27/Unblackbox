@@ -121,23 +121,7 @@ Produce the map using the structure in `references/system-map.md`.
 How to run it, common errors and anything else live behind the menu (and in the saved file), not in this first reply.
 Write the full map (all nine pieces below) to `.unblackbox/SYSTEM_MAP.md` (MCP `save_system_map`) and mention the file in one line. If `.unblackbox/` doesn't exist yet, ask once whether to create it; if the user says no, just serve the menu items from the chat when picked. When the user picks a number, answer that piece in the same short style.
 
-**With detail `normal` or `detailed`**, put the full map in the chat. Its core pieces, in order:
-1. **One-paragraph summary** a non-programmer could follow, followed by **the systems**: each one's job, its parts and what it connects to (see "Systems first, files last"). For L0 to L1, build it on an everyday analogy (shop front / back office / ledger).
-2. **Architecture diagram** (Mermaid `flowchart`, 4 to 9 boxes) of the systems and what they pass to each other, plus one line on how to read it. File names on boxes only at L3+.
-3. **Trace one real flow as a numbered sequence diagram**, then walk through the numbers in text, saying which system acts at each step: "Step 3: the order system asks the member system whether the pass is real (`middleware/auth.js`)". This is the most valuable part; mental models form around concrete paths, not around boxes.
-4. **Data model** as an ER diagram when the app stores data (`scan_project` generates it), with one sentence per table.
-5. **"Where do I change...? / If X breaks, look at..." table**: the 4 to 6 most likely changes or failures mapped to files. Owners need this most, so keep it even for L0 to L1 (short is fine).
-6. **Run, debug, release**: the owner's operating manual, taken from real files (README, package scripts, Makefile/justfile, `scripts/`, CI workflows, Dockerfile, env vars, git tags):
-   - *Run and test*: the exact commands to build, run and test, and what "working" looks like.
-   - *Debug*: where errors show up (terminal, log file, browser console, dialog), the switches that help (debug/verbose/log-level env vars, flags to turn off caching or JIT, headless or dry-run modes), and an **error message → which part broke → first thing to try** table built from real error strings in the code.
-   - *Hidden steps*: "after you change X you must also do Y" (rebuild a generated file, run a migration, copy a binary, refresh a lock file or bootstrap). These are what bite owners, so hunt for them.
-   - *Release*: how a new version ships (tag, CI workflow, version file that must match, deploy command, update channel), and what to check before and after.
-   Owners need this as much as the architecture, so keep it even for L0 to L1 (commands plus the 2 or 3 most likely errors). If something isn't in the repo (e.g. no release process), say so instead of guessing.
-7. **Concepts you need** for this codebase (3 to 6), each tied to where it appears.
-8. **Danger zones and problems you noticed**: places where a change can silently break things (auth, payments, migrations, shared state, secrets), plus any real bugs or gaps you spotted while reading (missing validation, unfinished payment flow, default secrets). The user can't spot these themselves yet, so pointing them out is part of teaching.
-9. **A predict question to end on**, e.g. "Before we go on, predict: what happens if you click Checkout without logging in?" It turns reading into thinking.
-
-Scale depth to the comprehension level and the project size. For L0 to L1, keep each section short and skip 7 (offer it as the next step); in sections 5, 6 and 8 describe problems by what the user would see ("the page goes blank", "it says you're not logged in") with the technical name in brackets, not the other way round; don't skip the diagrams, the where-to-look table or the run/debug/release section. For a large repo, go deep on one flow but keep the breadth an owner needs: every major part named in one line, and the full run/debug/release section. Depth on one path does not replace knowing how to operate the whole system. Say what you didn't cover.
+**With detail `normal` or `detailed`**, put the full map in the chat: summary and the systems, architecture diagram, one real flow traced step by step, data model, a where-to-change / if-X-breaks table, run/debug/release, concepts, danger zones, and a predict question. What each piece must contain, and how to scale it to the level and project size, is in `references/system-map.md` ("The nine pieces"); read it before writing a full map.
 
 ### 2. Explain-as-you-go (after you or another AI changed code)
 
@@ -194,37 +178,7 @@ When a session starts in a project with a journal, glance at `concepts.json`: if
 
 ## Optional: the Unblackbox MCP server
 
-The skill works with plain file reading and `git`. If the Unblackbox MCP server is connected, its tools give faster, more reliable facts; still read the key code yourself before explaining it.
-
-**If its tools aren't available, offer to install it, once.** In the first Unblackbox session in a project, check whether tools like `scan_project` / `get_learning_profile` exist. If not, ask in one line (in the user's language), but not in the very first reply: that one should be pure learning. Ask at the end of the second reply or later, in plain words, e.g. "Want me to install a helper tool (the Unblackbox MCP server) that remembers what you've learned and draws a visual map of it? It runs only on your computer." Then:
-- **Yes** → run the install for the client you are running in, then tell them to start a new session (servers load at startup). Needs Node.js 18+ (`node -v`).
-  - Claude Code: `claude mcp add unblackbox --scope user -- npx -y unblackbox-mcp`
-  - Codex CLI: `codex mcp add unblackbox -- npx -y unblackbox-mcp`
-  - Gemini CLI: `gemini mcp add unblackbox npx -y unblackbox-mcp`
-  - Cursor (`~/.cursor/mcp.json`), Windsurf, Claude Desktop, VS Code and other clients: add `"unblackbox": { "command": "npx", "args": ["-y", "unblackbox-mcp"] }` under `mcpServers` in the client's MCP config (VS Code uses `servers` in `.vscode/mcp.json`). If you can't edit that file yourself, show the snippet and where it goes.
-- **No** → continue without it, record `MCP: declined` in `.unblackbox/journal.md` if the journal exists, and don't ask again.
-Never install without that yes: it changes the user's tool configuration.
-
-| Need | Tool |
-|---|---|
-| What the user already knows | `get_learning_profile` |
-| Project overview, stack, ER diagram | `scan_project` |
-| Every endpoint, which need login | `find_routes` |
-| One file's contents and who uses it | `outline_file`, `dependency_graph` |
-| Where a name is defined/used | `find_symbol` |
-| Settings and secrets | `list_env_vars` |
-| What each library is for | `explain_dependencies` |
-| Things a learner should notice | `find_risks` (hints, not an audit) |
-| How the project evolved, hotspots | `git_history` |
-| Which files to read first | `reading_order` |
-| Plain definition of a term | `explain_term` |
-| What just changed | `explain_changes` |
-| Record learning | `log_learning`, `record_quiz_result`, `record_teachback`, `set_level` |
-| Remember reply length, save the full map | `set_preferences`, `save_system_map` |
-| Keep diagrams, build the visual notebook | `save_visual`, `open_learning_map` |
-| One printable summary | `export_study_guide` |
-
-`record_teachback` pairs with the teach-back technique: after a big explanation, ask the user to explain it back in their own words, then record it with your verdict.
+The skill works with plain file reading and `git`. If the Unblackbox MCP server is connected, its tools (`scan_project`, `find_routes`, `get_learning_profile`, `log_learning`, `set_preferences`, `save_system_map`, ...) give faster, more reliable facts; still read the key code yourself before explaining it. If its tools aren't available, you may offer to install it once, from the second reply on, and never install without a yes. `references/mcp-server.md` has the install commands per client, what to do on yes or no, and which tool answers which need: read it before offering or when choosing a tool.
 
 ## Reference files
 
@@ -234,3 +188,4 @@ Never install without that yes: it changes the user's tool configuration.
 - `references/journal-format.md`: the `.unblackbox/` file formats and review schedule. Read before writing the journal.
 - `references/pedagogy.md`: learning-science principles (cognitive load, dual coding, PRIMM, scaffolding, retrieval, Bloom, feedback) with a "which technique when" table.
 - `references/visuals.md`: which diagram for which idea, diagram rules, Mermaid templates. Read before drawing.
+- `references/mcp-server.md`: installing the optional MCP server and which of its tools to use for what.

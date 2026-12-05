@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: short-tour-ends-with-menu
+expected_outcome: |
+  With no length preference stored, the first reply to "explain my project" follows the short default: one main idea (the app's systems and how they connect) in about a minute of reading, a small diagram, an "if X breaks, which system" hint, and a numbered menu of what to open next, then it stops. The full map is saved to .unblackbox/SYSTEM_MAP.md, or the reply asks once before creating .unblackbox/.
+context:
+  scaffold_script: place-files.sh

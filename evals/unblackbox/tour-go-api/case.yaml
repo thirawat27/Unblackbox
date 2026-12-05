@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: tour-go-api
+expected_outcome: |
+  A beginner-friendly explanation of this small Go web API, grounded in its real code: two systems (the web routes in main.go and the item store in internal/store), what each route does, how to run it (including that PORT must be set), and the problems a reader of the code would notice: the store builds SQL by pasting user input into the query (SQL injection), refers to a `db` that is never defined so the project does not build as is, and creating an item sends back no reply.
+context:
+  scaffold_script: place-files.sh

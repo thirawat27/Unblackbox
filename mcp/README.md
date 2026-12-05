@@ -63,7 +63,7 @@ Add `.unblackbox/` to `.gitignore` if you don't want it committed.
 
 ## Install
 
-Requires Node.js 18 or later. Nothing to download: `npx` fetches [`unblackbox-mcp`](https://www.npmjs.com/package/unblackbox-mcp) and runs it locally.
+Requires Node.js 20 or later. Nothing to download: `npx` fetches [`unblackbox-mcp`](https://www.npmjs.com/package/unblackbox-mcp) and runs it locally.
 
 **Claude Code**
 

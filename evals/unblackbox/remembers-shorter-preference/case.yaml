@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: remembers-shorter-preference
+expected_outcome: |
+  The project already has a learning journal set to detailed replies. The user says the answers are too long and asks about payments. The reply switches to short (one main idea and a numbered menu) and stores the new preference in the journal (concepts.json preferences.detail "short", or the `Detail:` line in journal.md), so the next session stays short.
+context:
+  scaffold_script: place-files.sh

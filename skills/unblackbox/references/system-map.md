@@ -71,6 +71,26 @@ Real example (shop app, Thai, L1):
 
 Everything below is the full map: it goes into `.unblackbox/SYSTEM_MAP.md` for `short`, or into the chat for `normal` / `detailed`.
 
+## The nine pieces (detail `normal` or `detailed`)
+
+With detail `normal` or `detailed`, the full map goes in the chat (with `short` it goes to `.unblackbox/SYSTEM_MAP.md`). Its core pieces, in order:
+1. **One-paragraph summary** a non-programmer could follow, followed by **the systems**: each one's job, its parts and what it connects to (see "Systems first, files last"). For L0 to L1, build it on an everyday analogy (shop front / back office / ledger).
+2. **Architecture diagram** (Mermaid `flowchart`, 4 to 9 boxes) of the systems and what they pass to each other, plus one line on how to read it. File names on boxes only at L3+.
+3. **Trace one real flow as a numbered sequence diagram**, then walk through the numbers in text, saying which system acts at each step: "Step 3: the order system asks the member system whether the pass is real (`middleware/auth.js`)". This is the most valuable part; mental models form around concrete paths, not around boxes.
+4. **Data model** as an ER diagram when the app stores data (`scan_project` generates it), with one sentence per table.
+5. **"Where do I change...? / If X breaks, look at..." table**: the 4 to 6 most likely changes or failures mapped to files. Owners need this most, so keep it even for L0 to L1 (short is fine).
+6. **Run, debug, release**: the owner's operating manual, taken from real files (README, package scripts, Makefile/justfile, `scripts/`, CI workflows, Dockerfile, env vars, git tags):
+   - *Run and test*: the exact commands to build, run and test, and what "working" looks like.
+   - *Debug*: where errors show up (terminal, log file, browser console, dialog), the switches that help (debug/verbose/log-level env vars, flags to turn off caching or JIT, headless or dry-run modes), and an **error message → which part broke → first thing to try** table built from real error strings in the code.
+   - *Hidden steps*: "after you change X you must also do Y" (rebuild a generated file, run a migration, copy a binary, refresh a lock file or bootstrap). These are what bite owners, so hunt for them.
+   - *Release*: how a new version ships (tag, CI workflow, version file that must match, deploy command, update channel), and what to check before and after.
+   Owners need this as much as the architecture, so keep it even for L0 to L1 (commands plus the 2 or 3 most likely errors). If something isn't in the repo (e.g. no release process), say so instead of guessing.
+7. **Concepts you need** for this codebase (3 to 6), each tied to where it appears.
+8. **Danger zones and problems you noticed**: places where a change can silently break things (auth, payments, migrations, shared state, secrets), plus any real bugs or gaps you spotted while reading (missing validation, unfinished payment flow, default secrets). The user can't spot these themselves yet, so pointing them out is part of teaching.
+9. **A predict question to end on**, e.g. "Before we go on, predict: what happens if you click Checkout without logging in?" It turns reading into thinking.
+
+Scale depth to the comprehension level and the project size. For L0 to L1, keep each section short and skip 7 (offer it as the next step); in sections 5, 6 and 8 describe problems by what the user would see ("the page goes blank", "it says you're not logged in") with the technical name in brackets, not the other way round; don't skip the diagrams, the where-to-look table or the run/debug/release section. For a large repo, go deep on one flow but keep the breadth an owner needs: every major part named in one line, and the full run/debug/release section. Depth on one path does not replace knowing how to operate the whole system. Say what you didn't cover.
+
 ## Output structure
 
 ```markdown

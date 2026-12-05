@@ -51,7 +51,7 @@ npx skills add thirawat27/Unblackbox --skill unblackbox -a claude-code
 
 ### MCP server
 
-No download or build needed; it runs locally through `npx` (Node.js 18+), so your code never leaves your machine.
+No download or build needed; it runs locally through `npx` (Node.js 20+), so your code never leaves your machine.
 
 ```bash
 claude mcp add unblackbox --scope user -- npx -y unblackbox-mcp
@@ -84,7 +84,7 @@ Ask your agent, inside a project the AI built for you:
 skills/unblackbox/   the agent skill (SKILL.md + references)
 mcp/                 the MCP server (TypeScript)
 examples/shop-app/   sample "vibe-coded" app used in tests
-evals/unblackbox/    test cases for the skill
+evals/unblackbox/    test cases for the skill (`node evals/check.mjs` checks them)
 ```
 
 ## License
