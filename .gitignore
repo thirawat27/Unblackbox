@@ -1,0 +1,7 @@
+node_modules/
+mcp/dist/
+mcp/guides/
+unblackbox-workspace/
+*.db
+.unblackbox/
+.claude/

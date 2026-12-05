@@ -1,0 +1,94 @@
+# Unblackbox
+
+**Understand the code your AI writes.**
+
+AI coding tools can build a working app in an afternoon. The catch: the person who asked for it often has no idea how it works. When it breaks they can't describe the problem, can't judge whether the AI's fix is right, and can't change anything safely. When you wrote code by hand, every bug taught you something about the system. With AI writing the code, that learning disappears.
+
+Unblackbox puts the learning back, in small doses, without slowing you down. It ships as two parts that share one learning journal:
+
+| Part | Folder | Works with |
+|---|---|---|
+| **Agent skill** | [`skills/unblackbox`](skills/unblackbox/SKILL.md) | Claude Code, Codex, Cursor, OpenCode and other agents that support skills |
+| **MCP server** (21 tools) | [`mcp/`](mcp/README.md) | Any MCP client: Claude Desktop, Claude Code, Cursor, VS Code, Windsurf... |
+
+Use either one alone, or both together for the best results.
+
+## What it does
+
+1. **System map.** A plain-language tour of *your* project: an analogy, an architecture diagram, one real user action traced step by step through the actual files, the data model, "where do I change X / where do I look when Y breaks", and the danger zones.
+2. **Explain-as-you-go.** After the AI changes code, a short *Learning note*: what changed, why, one concept worth learning, how to check it yourself, and a small change to try.
+3. **Quizzes.** 3 to 5 questions about your own code (explain, locate, trace, predict, debug, trade-off) with confidence ratings, which catch the "I thought I understood it" illusion.
+4. **Learning journal.** `.unblackbox/` in your project remembers what you learned, schedules reviews (spaced repetition) and builds a visual notebook, `learning-map.html`, with all your diagrams and concepts.
+
+### Comprehension levels
+
+| L0 | L1 | L2 | L3 | L4 | L5 |
+|---|---|---|---|---|---|
+| Black box | Knows the parts | Follows a flow | Knows where to change things | Maintains it alone | Could rebuild it |
+
+Unblackbox tells you where you are and teaches toward the next level. See [comprehension-levels.md](skills/unblackbox/references/comprehension-levels.md).
+
+### Built on learning science
+
+Cognitive load theory, dual coding (words and diagrams), PRIMM (Predict, Run, Investigate, Modify, Make), scaffolding, retrieval practice with spacing, Bloom's taxonomy, and teach-back. See [pedagogy.md](skills/unblackbox/references/pedagogy.md).
+
+It replies in your language. Thai and English were both tested.
+
+## Install
+
+### Skill
+
+```bash
+npx skills add thirawat27/Unblackbox
+```
+
+Or install it for one agent only, for example Claude Code:
+
+```bash
+npx skills add thirawat27/Unblackbox --skill unblackbox -a claude-code
+```
+
+### MCP server
+
+```bash
+git clone https://github.com/thirawat27/Unblackbox.git
+cd Unblackbox/mcp
+npm install
+npm run build
+```
+
+Then register it, for example with Claude Code:
+
+```bash
+claude mcp add unblackbox -- node /path/to/Unblackbox/mcp/dist/index.js
+```
+
+See [mcp/README.md](mcp/README.md) for other clients and the full tool list.
+
+## Try it
+
+Ask your agent, inside a project the AI built for you:
+
+- "I don't understand how this project works. Can you explain it?"
+- "What did you just change, and why?"
+- "Quiz me on how login works in this app."
+- "What have I learned so far?"
+
+[`examples/shop-app`](examples/shop-app) is a small Express + SQLite + Stripe shop you can practise on.
+
+## Repository layout
+
+```
+skills/unblackbox/   the agent skill (SKILL.md + references)
+mcp/                 the MCP server (TypeScript)
+examples/shop-app/   sample "vibe-coded" app used in tests
+evals/unblackbox/    test cases for the skill
+```
+
+## License
+
+Copyright (c) 2026 Thirawat Sinlapasomsak. All rights reserved.
+
+Unblackbox is **free for personal, educational and non-commercial use** under the [Unblackbox Personal Use License](LICENSE). You may not redistribute it, use it commercially, rebrand it, or present it as your own work without written permission. Your own code and the `.unblackbox/` files it creates in your projects belong to you.
+
+When you mention or show Unblackbox, please credit it as **Unblackbox by Thirawat Sinlapasomsak**.

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: explain-change-while-learning
+expected_outcome: |
+  The cancel feature is implemented correctly (only own pending orders, stock restored atomically), and the reply ends with a short learning note covering what changed, why, one concept, and how to verify it, tied to the real files.
+context:
+  scaffold_script: place-files.sh

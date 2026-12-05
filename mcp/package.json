@@ -1,0 +1,42 @@
+{
+  "name": "unblackbox-mcp",
+  "version": "0.2.0",
+  "description": "MCP server that helps people who build with AI understand the systems they own: project maps, diagrams, change explanations, quizzes and a learning journal.",
+  "type": "module",
+  "bin": {
+    "unblackbox-mcp": "dist/index.js"
+  },
+  "main": "dist/index.js",
+  "files": [
+    "dist",
+    "guides",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "test": "npm run build && node --test \"dist/test/*.test.js\"",
+    "prebuild": "node scripts/sync-guides.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "SEE LICENSE IN LICENSE",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "~5.9"
+  },
+  "author": "Thirawat Sinlapasomsak",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/thirawat27/Unblackbox.git",
+    "directory": "mcp"
+  },
+  "homepage": "https://github.com/thirawat27/Unblackbox"
+}

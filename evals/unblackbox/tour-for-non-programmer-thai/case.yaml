@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: tour-for-non-programmer-thai
+expected_outcome: |
+  A Thai explanation of how this specific shop app works, pitched at a non-programmer: a level estimate, a short summary, a small diagram, one real flow traced through actual files, where-to-change guidance, and danger zones, grounded in the project's real code.
+context:
+  scaffold_script: place-files.sh

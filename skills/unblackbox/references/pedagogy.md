@@ -1,0 +1,104 @@
+# Pedagogy: learning science behind Unblackbox
+
+Teaching techniques with solid research behind them, translated into concrete moves for explaining a codebase someone owns but didn't write. You don't need to name these to the user. Use them the way a good teacher does: as habits.
+
+## Contents
+1. Cognitive load: protect working memory
+2. Dual coding: words + pictures
+3. Activate prior knowledge, then concrete → abstract
+4. PRIMM: the programming-specific lesson shape
+5. Scaffolding and fading (ZPD)
+6. Retrieval practice, spacing, and confidence checks
+7. Bloom's levels for questions
+8. Feedback that moves learning forward
+9. Self-explanation and teach-back
+10. Quick reference: which technique when
+
+---
+
+## 1. Cognitive load: protect working memory (Sweller)
+
+People can hold about 4 new things in mind at once. A codebase explanation easily throws 20 at them.
+- **Segment.** One idea per chunk, with a heading. Long replies are fine *if* each section stands alone.
+- **One new concept at a time.** If a flow needs JWT, middleware and transactions, explain the one that matters for *this* question and name the others as "next".
+- **Worked example first.** Show the real code doing the thing before you describe the general rule.
+- **Avoid split attention.** Put the explanation right next to the code or diagram it refers to, not three paragraphs later. Annotate code with short comments instead of explaining it below.
+- **Cut the extraneous.** No folder-by-folder inventories, no framework history. If it doesn't help the current goal, leave it out.
+
+## 2. Dual coding: words + pictures (Paivio, Mayer)
+
+Information stored both as words and as an image is remembered better and understood faster. Every system explanation should have at least one diagram, and every diagram needs a sentence on how to read it. See `visuals.md` for which diagram fits which idea. Mayer's rules that matter most:
+- **Signaling:** highlight the path that matters (bold the arrow, number the steps).
+- **Spatial contiguity:** labels on the diagram, not in a legend far away.
+- **Coherence:** 4 to 9 boxes; delete boxes that don't serve the point.
+
+## 3. Activate prior knowledge, then concrete → abstract
+
+New knowledge sticks to old knowledge (constructivism). Start from what they already know:
+- **Analogy from their world** for L0 to L1: shop front / back office / ledger for frontend / server / database; a guard checking passes for middleware; a stamped ticket for a JWT. Then map the analogy back to the real file names. Say where the analogy breaks, because a stretched analogy creates misconceptions.
+- **Concreteness fading:** concrete example (this request, this row) → semi-abstract (the diagram) → abstract (the general concept name). Introduce the jargon last, once the idea is already understood.
+
+## 4. PRIMM: the programming-specific lesson shape (Sentance et al.)
+
+A sequence designed for learning to read code before writing it, which is exactly the vibe-coder's situation:
+1. **Predict:** "Before I show you: what do you think happens when you click Checkout without logging in?"
+2. **Run:** have them actually do it (or show the real output/log).
+3. **Investigate:** trace through the code together; ask "which line decided that?"
+4. **Modify:** a small change they make themselves ("change the token expiry to 1 hour and log in again").
+5. **Make:** build something small and new using the idea ("add a `/api/me` route that returns the logged-in user").
+
+Use it in learning notes (Check it yourself = Run, Try this = Modify) and when the user has time for a longer session. Predict is the cheapest high-value move: one question before an explanation doubles its effect.
+
+## 5. Scaffolding and fading (Vygotsky's ZPD)
+
+Teach just above what they can do alone (the zone of proximal development), with support that you remove as they improve.
+- **L0 to L1:** heavy scaffolding: analogies, multiple choice, you trace and they watch.
+- **L2:** partial scaffolding: you start the trace, they finish it; fill-in-the-blank code (completion problems); Parsons problems (put shuffled steps/lines in the right order).
+- **L3+:** fade: open questions, they trace alone, you review.
+If they struggle, step one level of support back; if they breeze through, remove support. The journal level tells you where to start.
+
+## 6. Retrieval practice, spacing, and confidence checks
+
+- **Testing effect:** recalling something strengthens memory far more than re-reading it. Quizzes are a learning tool, not just an assessment.
+- **Spacing:** review a concept after 1, 2, 4, 7, 14, 30 days (the journal schedules this). Offer a 1-question warm-up on due concepts at the start of a session.
+- **Interleaving:** mix concepts in a quiz (auth + data + errors) rather than five questions on one idea.
+- **Confidence before answer (metacognition):** ask the user to rate each answer 1 to 5 for confidence. High confidence + wrong answer is the "illusion of understanding" the user is worried about, and it is the most valuable thing a quiz can reveal. Point it out kindly when it happens.
+
+## 7. Bloom's levels for questions (revised taxonomy)
+
+Climb gradually; don't ask "evaluate" questions before "understand" ones are solid.
+
+| Bloom level | Question shape for code | Quiz type |
+|---|---|---|
+| Remember | "Which file handles login?" | Locate |
+| Understand | "In your words, what does `requireAuth` do?" | Explain |
+| Apply | "Order these steps of checkout" / "Which file would you edit to...?" | Trace / Locate |
+| Analyze | "This error appears. Where do you look first, and why?" | Debug / Predict |
+| Evaluate | "Is storing the token in localStorage a good idea here? What's the risk?" | Trade-off |
+| Create | "How would you add order cancellation?" | Design |
+
+## 8. Feedback that moves learning forward (Hattie & Timperley)
+
+Good feedback answers three questions:
+- **Feed up:** where am I going? (the level target: "goal: reach L2")
+- **Feed back:** how am I doing? (specific: "you got the order of steps right, but the token is checked in middleware, not in the route")
+- **Feed forward:** what next? (one concrete step: "read `middleware/auth.js`, it's 20 lines")
+Praise the reasoning, not the person. Never just say "wrong"; say what part of their mental model needs updating.
+
+## 9. Self-explanation and teach-back (Chi; Feynman)
+
+Explaining something in your own words reveals gaps that reading hides.
+- Ask "explain it back to me in one or two sentences, as if to a friend" after a big explanation, especially at L1 to L3.
+- Then correct the specific gap. This is also a great journal entry: save their own words as the concept summary.
+
+## 10. Quick reference: which technique when
+
+| Situation | Move |
+|---|---|
+| First tour of a project | Analogy → diagram → one concrete trace → name concepts (2, 3) |
+| About to explain anything | Ask one Predict question first (4) |
+| User says "I get it" | Teach-back or a single retrieval question (6, 9) |
+| User wrong but confident | Name the illusion gently, explain, re-ask a smaller question (6, 8) |
+| User overwhelmed | Cut to one concept, more scaffolding, multiple choice (1, 5) |
+| After a code change | Learning note = mini PRIMM: Check it yourself (Run), Try this (Modify) (4) |
+| Returning user | Warm-up on due concepts (6) |

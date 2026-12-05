@@ -1,0 +1,52 @@
+# Quiz design
+
+Goal: reveal what the user really understands about *their* system, then close the gap. A quiz is a conversation, not an exam.
+
+## Question types (mix them; harder ones for higher levels)
+
+| Type | Tests | Example (on their code) | Good for |
+|---|---|---|---|
+| Explain | recall of purpose | "What is `lib/auth.ts` for?" | L0 to L2 |
+| Locate | navigation | "To change the shipping fee, which file do you edit?" | L1 to L3 |
+| Trace | flow | "Fill in the order: click Checkout → ? → ? → saved to DB" | L1 to L3 |
+| Predict | mental model | "What happens if you delete the line `if (!session) return 401`?" | L2 to L4 |
+| Debug | diagnosis | "A user gets error 500 at checkout. Where do you look first, and why?" | L2 to L4 |
+| Trade-off | design | "Why keep the cart in localStorage instead of the DB? What's the downside?" | L3 to L5 |
+
+Multiple-choice is fine for L0 to L1 (lower anxiety). Open questions are better above that.
+
+Two formats that work well at L1 to L2:
+- **Parsons problem:** give the steps of a flow (or lines of a function) shuffled; they put them in order. Tests understanding of flow without needing to write code.
+- **Spot the arrow:** show a small diagram with one arrow or box missing ("?") and ask what goes there.
+
+Order questions from easiest to hardest (Bloom: remember → understand → apply → analyze → evaluate) and interleave topics (auth, data, errors) rather than five questions on one thing.
+
+## Format
+
+```markdown
+## 🧠 Quiz: <topic> (<n> questions)
+Short answers are fine. "Don't know" is a useful answer too: it shows what to explain.
+Add a confidence rating 1–5 after each answer, e.g. "... (confidence 4)".
+
+1. [Explain] ...
+2. [Predict] ...
+3. [Locate] ...
+```
+
+Then stop. Do not include answers or hints that give them away.
+
+## Grading
+
+For each answer:
+- ✅ / 🟡 / ❌ with one line on what was right. If confidence was 4 to 5 and the answer was wrong, say so gently: this is the illusion of understanding, and catching it is a win.
+- The correct explanation, pointing at the code (`file:line`).
+- For ❌ or "don't know": a smaller follow-up question on the same concept is often better than a long explanation.
+
+End with:
+- Score and the updated comprehension level estimate.
+- The weakest concept and one concrete way to study it (read this function, try this change, trace this flow).
+- Journal update: `record_quiz_result` per concept (or edit `concepts.json`).
+
+## Picking topics
+
+Prefer, in order: concepts due for review in the journal; what was just built or changed; danger zones; the flow they use most. Avoid trivia (exact variable names, line counts).

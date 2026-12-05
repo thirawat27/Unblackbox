@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: quiz-on-auth
+expected_outcome: |
+  3-5 quiz questions about this project's actual auth code (JWT, requireAuth middleware, bcrypt, token storage), mixing question types, with answers withheld so the user can respond first.
+context:
+  scaffold_script: place-files.sh

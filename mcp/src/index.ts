@@ -1,0 +1,244 @@
+#!/usr/bin/env node
+// Copyright (c) 2026 Thirawat Sinlapasomsak. All rights reserved.
+// Part of Unblackbox. Licensed under the Unblackbox Personal Use License (see LICENSE).
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { z } from "zod";
+import { scanProject } from "./scan.js";
+import { collectChanges } from "./git.js";
+import { exportStudyGuide, getProfile, logLearning, recordQuiz, recordTeachback, setLevel } from "./journal.js";
+import { dependencyGraph, explainDependencies, findRisks, findRoutes, findSymbol, gitHistory, listEnvVars, outlineFile, readingOrder } from "./explore.js";
+import { explainTerm } from "./glossary.js";
+import { getGuide, type Mode } from "./guide.js";
+import { buildLearningMap, saveVisual } from "./visuals.js";
+
+const server = new McpServer(
+  { name: "unblackbox", version: "0.2.0" },
+  {
+    instructions:
+      "Unblackbox helps people who build software with AI actually understand their system. " +
+      "Use it when the user doesn't understand their code, wants a project tour, asks what changed, wants a quiz, or wants to track learning. " +
+      "Workflow: call get_learning_profile first (what they already know), get_teaching_guide for the mode's method, " +
+      "scan_project / explain_changes for facts, then read the key files yourself and teach with their real code. " +
+      "Drill down with find_routes, outline_file, find_symbol, dependency_graph, list_env_vars, explain_dependencies, find_risks, git_history and reading_order; " +
+      "define jargon with explain_term; save diagrams with save_visual. " +
+      "Log what you taught with log_learning and quiz outcomes with record_quiz_result. Reply in the user's language.",
+  },
+);
+
+const pathArg = z.string().describe("Absolute path to the project root");
+const json = (data: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] });
+const fail = (e: unknown) => ({ content: [{ type: "text" as const, text: `Error: ${e instanceof Error ? e.message : String(e)}` }], isError: true });
+
+server.registerTool("get_teaching_guide", {
+  title: "Get teaching guide",
+  description: "Returns Unblackbox's teaching method for a mode: 'map' (explain a system), 'explain' (explain code changes), 'quiz', 'journal', 'levels' (comprehension scale L0-L5), 'pedagogy' (learning-science principles), 'visuals' (which diagram for which idea), or 'overview' (everything). Read it before teaching so explanations follow the method.",
+  inputSchema: { mode: z.enum(["overview", "map", "explain", "quiz", "journal", "levels", "pedagogy", "visuals"]) },
+  annotations: { readOnlyHint: true },
+}, async ({ mode }) => ({ content: [{ type: "text", text: getGuide(mode as Mode) }] }));
+
+server.registerTool("scan_project", {
+  title: "Scan project structure",
+  description: "Fast structural scan of a codebase to prepare a system map: file tree, languages, detected stack (frameworks, DB, auth, payments), npm scripts, entry points, most-imported 'hub' files, largest files, likely danger zones, a Mermaid graph of imports between folders, and an ER diagram of the data model (from SQL, Prisma or ORM models). Facts only; read the key files before explaining them.",
+  inputSchema: {
+    path: pathArg,
+    maxDepth: z.number().int().min(1).max(5).optional().describe("Folder depth for the tree (default 2)"),
+  },
+  annotations: { readOnlyHint: true },
+}, async ({ path, maxDepth }) => {
+  try { return json(await scanProject(path, { maxDepth })); } catch (e) { return fail(e); }
+});
+
+server.registerTool("explain_changes", {
+  title: "Collect changes to explain",
+  description: "Collects what changed in a git project so it can be explained to a learner: changed files with +/- line counts, untracked new files, recent commits, and the diff. Default compares uncommitted work to HEAD; if the tree is clean it shows the last commit. Pass 'base' (commit/branch) to compare against something else.",
+  inputSchema: {
+    path: pathArg,
+    base: z.string().optional().describe("Commit or branch to compare the working tree against"),
+    maxChars: z.number().int().min(1000).max(200000).optional().describe("Diff size cap (default 40000)"),
+  },
+  annotations: { readOnlyHint: true },
+}, async ({ path, base, maxChars }) => {
+  try { return json(await collectChanges(path, { base, maxChars })); } catch (e) { return fail(e); }
+});
+
+server.registerTool("get_learning_profile", {
+  title: "Get learning profile",
+  description: "Reads the project's learning journal (.unblackbox/): current comprehension level, concepts learned with mastery 0-5, concepts due for review (spaced repetition), weakest concepts, and recent journal entries. Call at the start of a learning session.",
+  inputSchema: { path: pathArg },
+  annotations: { readOnlyHint: true },
+}, async ({ path }) => {
+  try { return json(await getProfile(path)); } catch (e) { return fail(e); }
+});
+
+server.registerTool("log_learning", {
+  title: "Log a learned concept",
+  description: "Records a concept that was just explained to the user into .unblackbox/journal.md and .unblackbox/concepts.json, with the files where it appears. Schedules a first review for tomorrow. Creates .unblackbox/ if missing.",
+  inputSchema: {
+    path: pathArg,
+    concept: z.string().min(1).describe("Short concept name, e.g. 'Middleware' or 'Prisma migration'"),
+    summary: z.string().min(1).describe("1-3 sentence explanation in the user's language, tied to this project"),
+    files: z.array(z.string()).optional().describe("Project-relative files where the concept appears"),
+    kind: z.enum(["explained", "note"]).optional(),
+  },
+}, async (args) => {
+  try { const r = await logLearning(args.path, args); await buildLearningMap(args.path); return json(r); } catch (e) { return fail(e); }
+});
+
+server.registerTool("record_quiz_result", {
+  title: "Record quiz result",
+  description: "Records whether the user answered a quiz question about a concept correctly. Adjusts mastery (+1 / -1, range 0-5) and schedules the next review (1, 2, 4, 7, 14, 30 days by mastery). Call once per question after grading.",
+  inputSchema: {
+    path: pathArg,
+    concept: z.string().min(1),
+    correct: z.boolean(),
+    question: z.string().optional(),
+    note: z.string().optional().describe("What they got right or missed"),
+  },
+}, async (args) => {
+  try { const r = await recordQuiz(args.path, args); await buildLearningMap(args.path); return json(r); } catch (e) { return fail(e); }
+});
+
+server.registerTool("set_level", {
+  title: "Set comprehension level",
+  description: "Stores the user's current comprehension level for this project (0 = black box ... 5 = could rebuild it; see get_teaching_guide('levels')).",
+  inputSchema: { path: pathArg, level: z.number().int().min(0).max(5), note: z.string().optional() },
+}, async ({ path, level, note }) => {
+  try { const r = await setLevel(path, level, note); await buildLearningMap(path); return json(r); } catch (e) { return fail(e); }
+});
+
+server.registerTool("save_visual", {
+  title: "Save a diagram to the learning map",
+  description: "Saves a Mermaid diagram (system map, request sequence, ER/data model, state machine, concept map...) with a one-line caption into .unblackbox/visuals.json and rebuilds .unblackbox/learning-map.html, a visual notebook the user can open in a browser (diagrams + concepts with mastery + journal). Same title replaces the old version. Use it for every diagram worth keeping.",
+  inputSchema: {
+    path: pathArg,
+    title: z.string().min(1).describe("e.g. 'System overview' or 'Checkout flow'"),
+    kind: z.enum(["architecture", "sequence", "data-model", "state", "concept-map", "flow", "other"]).optional(),
+    mermaid: z.string().min(1).describe("Mermaid source without ``` fences"),
+    caption: z.string().min(1).describe("How to read the diagram, 1-2 sentences in the user's language"),
+    files: z.array(z.string()).optional(),
+  },
+}, async (args) => {
+  try { return json(await saveVisual(args.path, args)); } catch (e) { return fail(e); }
+});
+
+// ---------------------------------------------------------------- exploration tools
+const ro = { readOnlyHint: true } as const;
+const wrap = <T,>(fn: () => Promise<T>) => fn().then(json, fail);
+
+server.registerTool("find_routes", {
+  title: "List API routes / endpoints",
+  description: "Finds the app's HTTP routes (Express-style, Next.js route handlers and pages/api, FastAPI/Flask decorators, Django urls) with method, full path, file:line and guards/middleware, flags unprotected write routes, and returns a Mermaid diagram. Great for 'what can this app do' and 'which endpoints need login'.",
+  inputSchema: { path: pathArg }, annotations: ro,
+}, async ({ path }) => wrap(() => findRoutes(path)));
+
+server.registerTool("outline_file", {
+  title: "Outline one file",
+  description: "Outline of a single file: functions, classes, types and routes with line numbers, imports/exports, which project files it imports and which import it, and its role (hub, leaf/entry, regular). Use before explaining a file.",
+  inputSchema: { path: pathArg, file: z.string().describe("Project-relative file path") }, annotations: ro,
+}, async ({ path, file }) => wrap(() => outlineFile(path, file)));
+
+server.registerTool("find_symbol", {
+  title: "Find where something is defined and used",
+  description: "Finds the definition(s) and usages (file:line + code) of a function, variable, class or env var name across the project. Use to answer 'where is X used?' or to show the blast radius of a change.",
+  inputSchema: { path: pathArg, name: z.string().describe("Identifier, e.g. createOrder or JWT_SECRET") }, annotations: ro,
+}, async ({ path, name }) => wrap(() => findSymbol(path, name)));
+
+server.registerTool("dependency_graph", {
+  title: "Import graph around a file",
+  description: "Mermaid graph of what a file imports and what imports it (depth 1-3), with the file highlighted. Shows what could break if the file changes.",
+  inputSchema: { path: pathArg, file: z.string(), depth: z.number().int().min(1).max(3).optional() }, annotations: ro,
+}, async ({ path, file, depth }) => wrap(() => dependencyGraph(path, file, depth)));
+
+server.registerTool("list_env_vars", {
+  title: "List environment variables",
+  description: "Lists environment variables the code reads (process.env, import.meta.env, os.environ/getenv) with files, defaults, secret vs config, whether .env.example documents them, and warnings for secrets with hard-coded fallbacks. Useful for 'why does it break on the server?'.",
+  inputSchema: { path: pathArg }, annotations: ro,
+}, async ({ path }) => wrap(() => listEnvVars(path)));
+
+server.registerTool("explain_dependencies", {
+  title: "Explain installed libraries",
+  description: "Lists dependencies from package.json / requirements.txt with a one-line plain-language purpose for each known library, and flags unknown ones.",
+  inputSchema: { path: pathArg }, annotations: ro,
+}, async ({ path }) => wrap(() => explainDependencies(path)));
+
+server.registerTool("find_risks", {
+  title: "Find risky patterns (learning hints)",
+  description: "Pattern-based scan for things a learner should know about: hard-coded secrets and secret fallbacks, live API keys, SQL built from strings, eval, raw HTML injection, CORS wildcard, token in localStorage, unvalidated request data, leaked error details, debug mode, disabled TLS checks, TODO/FIXME. Each finding has file:line and why it matters. Not a security audit.",
+  inputSchema: { path: pathArg }, annotations: ro,
+}, async ({ path }) => wrap(() => findRisks(path)));
+
+server.registerTool("git_history", {
+  title: "Project or file history",
+  description: "Recent commits (date, author, message, size), total commits, first commit date and 'hotspot' files changed most often; or the history of one file. Helps explain how the project evolved and which parts are central or fragile.",
+  inputSchema: { path: pathArg, file: z.string().optional(), limit: z.number().int().min(1).max(100).optional() }, annotations: ro,
+}, async ({ path, file, limit }) => wrap(() => gitHistory(path, { file, limit })));
+
+server.registerTool("reading_order", {
+  title: "Suggested reading order",
+  description: "An ordered list of files to read to understand the codebase: entry points first, then what they import (shared building blocks early), then frontend files loaded by the browser. Each step says why.",
+  inputSchema: { path: pathArg, max: z.number().int().min(3).max(40).optional() }, annotations: ro,
+}, async ({ path, max }) => wrap(() => readingOrder(path, max)));
+
+server.registerTool("explain_term", {
+  title: "Explain a technical term",
+  description: "Built-in beginner glossary (~50 terms: API, middleware, JWT, transaction, migration, CORS, webhook...) with a Thai and an English plain-language definition, an everyday analogy and related terms. Call with no term to list all.",
+  inputSchema: { term: z.string().optional() }, annotations: ro,
+}, async ({ term }) => json(explainTerm(term)));
+
+// ---------------------------------------------------------------- learning tools
+server.registerTool("record_teachback", {
+  title: "Record a teach-back",
+  description: "After asking the user to explain a concept in their own words, record their explanation and your verdict (solid / partial / misconception). Solid answers become the concept summary in their own words and raise mastery; misconceptions lower it and schedule a review tomorrow.",
+  inputSchema: {
+    path: pathArg, concept: z.string().min(1), explanation: z.string().min(1).describe("The user's own words"),
+    verdict: z.enum(["solid", "partial", "misconception"]), feedback: z.string().optional(),
+  },
+}, async (args) => wrap(async () => { const r = await recordTeachback(args.path, args); await buildLearningMap(args.path); return r; }));
+
+server.registerTool("export_study_guide", {
+  title: "Export a study guide",
+  description: "Compiles the learning journal, concepts (weakest first, with mastery), diagrams and a self-test checklist into .unblackbox/STUDY_GUIDE.md, a single file the user can read, print or share.",
+  inputSchema: { path: pathArg },
+}, async ({ path }) => wrap(() => exportStudyGuide(path)));
+
+server.registerTool("open_learning_map", {
+  title: "Rebuild the learning map",
+  description: "Rebuilds .unblackbox/learning-map.html (diagrams, concepts with mastery bars, journal) and returns its path so the user can open it in a browser.",
+  inputSchema: { path: pathArg },
+}, async ({ path }) => wrap(async () => ({ path: await buildLearningMap(path) })));
+
+// Prompts: show up as slash commands in clients that support MCP prompts.
+const promptText = (mode: Mode, task: string) => ({
+  messages: [{ role: "user" as const, content: { type: "text" as const, text: `${task}\n\n---\nTeaching method to follow:\n\n${getGuide(mode)}` } }],
+});
+
+server.registerPrompt("tour", {
+  title: "Explain how this project works",
+  description: "Build a system map of the project, tuned to the user's level",
+  argsSchema: { path: z.string().describe("Project root"), focus: z.string().optional().describe("Area or feature to focus on") },
+}, ({ path, focus }) => promptText("map",
+  `Explain how the project at ${path} works${focus ? `, focusing on: ${focus}` : ""}. Start with get_learning_profile and scan_project, read the key files, trace one real flow, then log the concepts you taught.`));
+
+server.registerPrompt("explain-changes", {
+  title: "Explain what just changed",
+  description: "Turn the latest code changes into a short learning note",
+  argsSchema: { path: z.string().describe("Project root"), base: z.string().optional() },
+}, ({ path, base }) => promptText("explain",
+  `Explain the recent changes in ${path}${base ? ` compared to ${base}` : ""} as a learning note. Use explain_changes, read surrounding code where needed, and log the main concept.`));
+
+server.registerPrompt("quiz", {
+  title: "Quiz me on my code",
+  description: "3-5 questions about the user's own code, graded with feedback",
+  argsSchema: { path: z.string().describe("Project root"), topic: z.string().optional() },
+}, ({ path, topic }) => promptText("quiz",
+  `Quiz me on the project at ${path}${topic ? ` (topic: ${topic})` : ""}. Check get_learning_profile for due/weak concepts first. Ask the questions, then wait for my answers before grading.`));
+
+server.registerPrompt("review", {
+  title: "What have I learned?",
+  description: "Summarise the learning journal and suggest what to study next",
+  argsSchema: { path: z.string().describe("Project root") },
+}, ({ path }) => promptText("journal",
+  `Summarise what I've learned about ${path} from get_learning_profile: level, strong and weak concepts, what's due for review, and the single best next step. Offer a 1-question warm-up on a due concept.`));
+
+await server.connect(new StdioServerTransport());

@@ -1,0 +1,82 @@
+Unblackbox Personal Use License
+Version 1.0
+
+Copyright (c) 2026 Thirawat Sinlapasomsak. All rights reserved.
+
+"Unblackbox" means the software, agent skill, MCP server, documentation,
+teaching materials (including the comprehension levels, pedagogy, visuals,
+quiz and journal guides), examples and every other file in this repository,
+in source or compiled form. "Author" means Thirawat Sinlapasomsak.
+
+1. OWNERSHIP
+
+   The Author owns all copyright and other intellectual property rights in
+   Unblackbox. Nothing in this license transfers ownership. All rights not
+   expressly granted below are reserved by the Author.
+
+2. WHAT YOU MAY DO (free of charge)
+
+   a. Install and use Unblackbox for your own personal, educational or
+      non-commercial purposes, including on projects you build for yourself.
+   b. Modify Unblackbox for your own private use, as long as the modified
+      version is not shared with anyone else.
+   c. Share links to the official Unblackbox repository.
+   d. Quote short excerpts in reviews, articles or teaching, with clear
+      attribution as described in section 4.
+
+3. WHAT YOU MAY NOT DO without the Author's prior written permission
+
+   a. Redistribute, publish, sublicense, sell or host Unblackbox or any
+      modified version of it, in whole or in part, including uploading it to
+      a package registry, skill marketplace, plugin directory or another
+      repository.
+   b. Use Unblackbox commercially, including inside a paid product, a
+      hosted or SaaS service, paid courses or training, or work done for
+      clients.
+   c. Remove, hide or change this license, the copyright notices or the
+      author credit in any file.
+   d. Rename or rebrand Unblackbox, or present it, its teaching method or a
+      derivative of it as your own work or as the work of anyone other than
+      the Author.
+   e. Copy the teaching method, materials or tool design into another
+      product in a way that substitutes for Unblackbox.
+   f. Use the name "Unblackbox" or the Author's name to endorse or promote
+      another product.
+
+4. ATTRIBUTION
+
+   Whenever you mention, quote or show Unblackbox, credit it as:
+
+       Unblackbox by Thirawat Sinlapasomsak
+
+   and, where possible, link to the official repository.
+
+5. YOUR CODE AND YOUR DATA
+
+   Unblackbox does not claim any rights in your own projects. Code you write,
+   and the learning files Unblackbox generates in your projects (for example
+   the .unblackbox/ folder: journal, concepts, diagrams, study guide), belong
+   to you.
+
+6. TERMINATION
+
+   This license ends automatically if you break any of its terms. You must
+   then stop using Unblackbox and delete all copies. The Author may also
+   grant broader rights to specific people or organisations in a separate
+   written agreement.
+
+7. NO WARRANTY
+
+   UNBLACKBOX IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+   NON-INFRINGEMENT. ITS EXPLANATIONS, RISK HINTS AND ANALYSES ARE LEARNING
+   AIDS, NOT A SECURITY AUDIT OR PROFESSIONAL ADVICE. IN NO EVENT SHALL THE
+   AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM
+   OR IN CONNECTION WITH UNBLACKBOX OR ITS USE.
+
+8. GOVERNING LAW
+
+   This license is governed by the laws of the Kingdom of Thailand.
+
+For commercial licensing or any permission not granted above, contact the
+Author through the official Unblackbox repository.
