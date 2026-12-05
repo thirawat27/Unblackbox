@@ -2,6 +2,9 @@
 // Part of Unblackbox. Licensed under the Unblackbox Personal Use License (see LICENSE).
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { CODE_EXT, ENTRY_NAMES, ENTRY_PATHS, JS_EXT, languageOf, MAIN_MARKERS, importSpecs, makeResolver } from "./languages.js";
+import { internalDeps, isManifest, packageGraphMermaid, readPackages, type Pkg } from "./manifests.js";
+export { CODE_EXT, JS_EXT } from "./languages.js";
 import { erMermaid, parsePrisma, parsePythonModels, parseSql, type Table } from "./datamodel.js";
 
 const IGNORE_DIRS = new Set([
@@ -9,22 +12,6 @@ const IGNORE_DIRS = new Set([
   "__pycache__", ".venv", "venv", "env", ".mypy_cache", ".pytest_cache", "target", "coverage",
   ".unblackbox", ".idea", ".vscode", ".cache", "vendor", "bin", "obj", ".gradle", "Pods",
 ]);
-
-export const CODE_EXT = new Set([
-  ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".py", ".go", ".rs", ".java", ".kt", ".rb",
-  ".php", ".cs", ".swift", ".vue", ".svelte", ".dart", ".c", ".cpp", ".h", ".sql", ".prisma",
-]);
-export const JS_EXT = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".vue", ".svelte"];
-
-const ENTRY_NAMES = [
-  "main", "index", "app", "server", "manage", "wsgi", "asgi", "cli", "__main__", "program", "page", "layout", "route",
-];
-
-const MANIFESTS = [
-  "package.json", "requirements.txt", "pyproject.toml", "Pipfile", "go.mod", "Cargo.toml", "pom.xml",
-  "build.gradle", "build.gradle.kts", "composer.json", "Gemfile", "pubspec.yaml", "Dockerfile",
-  "docker-compose.yml", "compose.yaml", "prisma/schema.prisma", "README.md",
-];
 
 // dependency name -> human label
 export const KNOWN_DEPS: Record<string, string> = {
@@ -41,14 +28,22 @@ export const KNOWN_DEPS: Record<string, string> = {
   django: "Django (Python web framework)", flask: "Flask (Python web framework)", fastapi: "FastAPI (Python API framework)",
   sqlalchemy: "SQLAlchemy (database ORM)", pydantic: "Pydantic (validation)", streamlit: "Streamlit (data apps)",
   pytest: "pytest (tests)", celery: "Celery (background jobs)", pandas: "pandas (data)", langchain: "LangChain",
+  "github.com/gin-gonic/gin": "Gin (Go web framework)", "github.com/labstack/echo/v4": "Echo (Go web framework)", "github.com/gofiber/fiber/v2": "Fiber (Go web framework)",
+  "github.com/go-chi/chi/v5": "chi (Go router)", "gorm.io/gorm": "GORM (Go ORM)", axum: "axum (Rust web framework)", "actix-web": "actix-web (Rust web framework)",
+  rocket: "Rocket (Rust web framework)", tokio: "Tokio (Rust async runtime)", diesel: "Diesel (Rust ORM)", sqlx: "SQLx (database access)",
+  "org.springframework.boot:spring-boot-starter-web": "Spring Boot (Java web)", "io.ktor:ktor-server-core": "Ktor (Kotlin web)",
+  rails: "Ruby on Rails", sinatra: "Sinatra (Ruby web)", "laravel/framework": "Laravel (PHP framework)", "symfony/framework-bundle": "Symfony (PHP framework)",
+  phoenix: "Phoenix (Elixir web framework)", ecto: "Ecto (Elixir database)", flutter: "Flutter (mobile UI)", "Microsoft.AspNetCore.App": "ASP.NET Core",
+  "Microsoft.EntityFrameworkCore": "Entity Framework (.NET ORM)", Qt5: "Qt (C++ UI)", Qt6: "Qt (C++ UI)", SDL2: "SDL2 (graphics/input)", Boost: "Boost (C++ libraries)",
+  "cranelift-codegen": "Cranelift (JIT/compiler backend)", wgpu: "wgpu (GPU graphics)", winit: "winit (windows/input)",
 };
 
-export interface FileInfo { path: string; ext: string; lines: number; bytes: number }
+export interface FileInfo { path: string; ext: string; lines: number; bytes: number; mtime?: number }
 
 export interface ScanResult {
   root: string;
   totals: { files: number; codeFiles: number; codeLines: number; truncated: boolean };
-  languages: Array<{ ext: string; files: number; lines: number }>;
+  languages: Array<{ language: string; exts: string[]; files: number; lines: number }>;
   stack: string[];
   manifests: string[];
   scripts: Record<string, string>;
@@ -58,6 +53,7 @@ export interface ScanResult {
   largestFiles: Array<{ file: string; lines: number }>;
   dangerZones: string[];
   folderGraphMermaid: string;
+  packages?: { list: Array<{ name: string; dir: string; ecosystem: string; entries: string[]; dependsOn: string[] }>; graphMermaid: string };
   dataModel: { tables: Array<{ name: string; columns: string[]; source: string }>; erMermaid: string };
   notes: string[];
 }
@@ -79,21 +75,35 @@ export async function walk(root: string, maxFiles: number): Promise<{ files: Fil
       } else if (e.isFile()) {
         const rel = path.relative(root, full).split(path.sep).join("/");
         const ext = path.extname(e.name).toLowerCase();
-        let lines = 0; let bytes = 0;
+        const lines = 0; let bytes = 0;
         try {
           const st = await fs.stat(full);
           bytes = st.size;
-          if (CODE_EXT.has(ext) && st.size < 2_000_000) {
-            const txt = await fs.readFile(full, "utf8");
-            lines = txt.split("\n").length;
-          }
-        } catch { /* unreadable */ }
-        files.push({ path: rel, ext, lines, bytes });
+          const info: FileInfo = { path: rel, ext, lines, bytes, mtime: st.mtimeMs };
+          if (CODE_EXT.has(ext) && st.size < 2_000_000) info.lines = ((await readText(root, info)) ?? "").split("\n").length;
+          files.push(info);
+        } catch { files.push({ path: rel, ext, lines, bytes }); }
       }
     }
   }
   await rec(root);
   return { files, truncated };
+}
+
+// Small text cache so tools re-reading the same project stay fast.
+const textCache = new Map<string, string>();
+let cachedBytes = 0;
+export async function readText(abs: string, f: FileInfo): Promise<string | null> {
+  const key = `${abs}|${f.path}|${f.bytes}|${f.mtime ?? 0}`;
+  const hit = textCache.get(key);
+  if (hit !== undefined) return hit;
+  let t: string;
+  try { t = await fs.readFile(path.join(abs, f.path), "utf8"); } catch { return null; }
+  if (f.mtime !== undefined && t.length < 2_000_000) {
+    if (cachedBytes > 150_000_000) { textCache.clear(); cachedBytes = 0; }
+    textCache.set(key, t); cachedBytes += t.length;
+  }
+  return t;
 }
 
 function buildTree(files: FileInfo[], maxDepth: number): string {
@@ -186,7 +196,7 @@ async function readAliases(root: string): Promise<Array<[string, string]>> {
 function topFolder(p: string): string {
   const parts = p.split("/");
   if (parts.length === 1) return "(root)";
-  if ((parts[0] === "src" || parts[0] === "app" || parts[0] === "packages" || parts[0] === "apps") && parts.length > 2) return `${parts[0]}/${parts[1]}`;
+  if (["src", "app", "packages", "apps", "crates", "libs", "services", "modules"].includes(parts[0]) && parts.length > 2) return `${parts[0]}/${parts[1]}`;
   return parts[0];
 }
 
@@ -201,47 +211,49 @@ const DANGER_PATTERNS: Array<[RegExp, string]> = [
   [/cron|queue|worker|jobs?\//i, "background jobs (run without a user watching)"],
 ];
 
-/** File-level import graph for JS/TS and Python: file -> set of project files it imports. */
-export async function buildImportGraph(abs: string, files: FileInfo[]): Promise<Map<string, Set<string>>> {
+/** File-level import graph for any language: file -> set of project files it imports. */
+export async function buildImportGraph(abs: string, files: FileInfo[], packages?: Pkg[]): Promise<Map<string, Set<string>>> {
   const fileSet = new Set(files.map((f) => f.path));
   const aliases = await readAliases(abs);
+  const pkgs = packages ?? await readPackages(abs, files.map((f) => f.path));
+  const resolve = makeResolver(files.filter((f) => CODE_EXT.has(f.ext)).map((f) => f.path), pkgs.filter((p) => p.name).map((p) => ({ name: p.name, dir: p.dir, entries: p.entries })));
   const graph = new Map<string, Set<string>>();
-  const codeFiles = files.filter((f) => (JS_EXT.includes(f.ext) || f.ext === ".py") && f.bytes < 1_000_000);
-  for (const f of codeFiles) {
-    let txt: string;
-    try { txt = await fs.readFile(path.join(abs, f.path), "utf8"); } catch { continue; }
+  for (const f of files.filter((f) => CODE_EXT.has(f.ext) && f.bytes < 1_000_000)) {
+    const txt = await readText(abs, f);
+    if (txt === null) continue;
     const targets = new Set<string>();
     if (f.ext === ".py") {
-      for (const m of txt.matchAll(PY_IMPORT_RE)) {
-        const r = resolvePy(f.path, m[1] ?? m[2], fileSet);
-        if (r && r !== f.path) targets.add(r);
-      }
+      for (const m of txt.matchAll(PY_IMPORT_RE)) { const r = resolvePy(f.path, m[1] ?? m[2], fileSet); if (r && r !== f.path) targets.add(r); }
+    } else if (JS_EXT.includes(f.ext)) {
+      for (const m of txt.matchAll(JS_IMPORT_RE)) { const r = resolveJs(f.path, m[1], fileSet, aliases) ?? (m[1].startsWith(".") ? null : resolve(f.path, m[1])); if (r && r !== f.path) targets.add(r); }
     } else {
-      for (const m of txt.matchAll(JS_IMPORT_RE)) {
-        const r = resolveJs(f.path, m[1], fileSet, aliases);
-        if (r && r !== f.path) targets.add(r);
-      }
+      for (const spec of importSpecs(txt)) { const r = resolve(f.path, spec); if (r && r !== f.path) targets.add(r); }
     }
     graph.set(f.path, targets);
   }
   return graph;
 }
 
-/** Entry-point candidates: package.json main/bin plus conventional file names near the root. */
-export async function findEntryPoints(abs: string, files: FileInfo[]): Promise<string[]> {
+/** Entry-point candidates for any language: manifest entries, conventional names/paths, and files containing a main(). */
+export async function findEntryPoints(abs: string, files: FileInfo[], packages?: Pkg[], graph?: Map<string, Set<string>>): Promise<string[]> {
   const fileSet = new Set(files.map((f) => f.path));
-  const out = new Set<string>();
-  try {
-    const pkg = JSON.parse(await fs.readFile(path.join(abs, "package.json"), "utf8"));
-    for (const e of [pkg.main, ...(typeof pkg.bin === "string" ? [pkg.bin] : Object.values(pkg.bin ?? {}))]) {
-      if (typeof e === "string") out.add(path.posix.normalize(e));
-    }
-  } catch { /* no package.json */ }
+  const pkgs = packages ?? await readPackages(abs, files.map((f) => f.path));
+  const byName = new Set<string>(); const byContent = new Set<string>();
+  for (const p of pkgs) for (const e of p.entries) if (!/(^|\/)lib\.\w+$/.test(e)) byName.add(e);
   for (const f of files) {
-    if (!CODE_EXT.has(f.ext)) continue;
-    if (ENTRY_NAMES.includes(path.posix.basename(f.path, f.ext)) && f.path.split("/").length <= 3) out.add(f.path);
+    if (!CODE_EXT.has(f.ext) || /(^|\/)(tests?|__tests__|spec|examples?|benches|fixtures?|docs?)\//i.test(f.path) || /\.(test|spec)\./.test(f.path)) continue;
+    const depth = f.path.split("/").length;
+    if ((ENTRY_NAMES.includes(path.posix.basename(f.path, f.ext).toLowerCase()) && depth <= 3) || ENTRY_PATHS.test(f.path)) byName.add(f.path);
+    else if (f.bytes < 500_000 && depth <= 10) { const t = await readText(abs, f); if (t && MAIN_MARKERS.test(t)) byContent.add(f.path); }
   }
-  return [...out].filter((e) => fileSet.has(e));
+  // include/import roots: big files nobody imports that pull in several others (e.g. BASIC/C programs with no main())
+  const roots: string[] = [];
+  if (graph) {
+    const imported = new Set<string>(); for (const t of graph.values()) for (const x of t) imported.add(x);
+    for (const [f, t] of graph) if (t.size >= 3 && !imported.has(f) && !/(^|\/)(tests?|examples?|benches)\//i.test(f)) roots.push(f);
+    roots.sort((a, b) => (graph.get(b)!.size - graph.get(a)!.size));
+  }
+  return [...new Set([...byName, ...roots.slice(0, 5), ...[...byContent].sort((a, b) => a.split("/").length - b.split("/").length)])].filter((e) => fileSet.has(e));
 }
 
 export async function scanProject(root: string, opts: { maxDepth?: number; maxFiles?: number } = {}): Promise<ScanResult> {
@@ -253,53 +265,32 @@ export async function scanProject(root: string, opts: { maxDepth?: number; maxFi
   const notes: string[] = [];
 
   // languages
-  const langMap = new Map<string, { files: number; lines: number }>();
+  const langMap = new Map<string, { exts: Set<string>; files: number; lines: number }>();
   for (const f of files) {
     if (!CODE_EXT.has(f.ext)) continue;
-    const l = langMap.get(f.ext) ?? { files: 0, lines: 0 };
-    l.files++; l.lines += f.lines; langMap.set(f.ext, l);
+    const name = languageOf(f.ext);
+    const l = langMap.get(name) ?? { exts: new Set(), files: 0, lines: 0 };
+    l.exts.add(f.ext); l.files++; l.lines += f.lines; langMap.set(name, l);
   }
-  const languages = [...langMap].map(([ext, v]) => ({ ext, ...v })).sort((a, b) => b.lines - a.lines);
+  const languages = [...langMap].map(([language, v]) => ({ language, exts: [...v.exts], files: v.files, lines: v.lines })).sort((a, b) => b.lines - a.lines);
 
-  // manifests + stack
-  const manifests = files.map((f) => f.path).filter((p) => MANIFESTS.some((m) => p === m || p.endsWith("/" + m)) && p.split("/").length <= 3);
-  const stack = new Set<string>();
-  let scripts: Record<string, string> = {};
-  const entryPoints = new Set<string>();
-  for (const m of manifests.filter((p) => p.endsWith("package.json"))) {
-    try {
-      const pkg = JSON.parse(await fs.readFile(path.join(abs, m), "utf8"));
-      const deps = { ...pkg.dependencies, ...pkg.devDependencies };
-      for (const d of Object.keys(deps)) if (KNOWN_DEPS[d]) stack.add(KNOWN_DEPS[d]);
-      if (m === "package.json") scripts = pkg.scripts ?? {};
-      const dir = path.posix.dirname(m) === "." ? "" : path.posix.dirname(m) + "/";
-      for (const e of [pkg.main, ...(typeof pkg.bin === "string" ? [pkg.bin] : Object.values(pkg.bin ?? {}))]) {
-        if (typeof e === "string") entryPoints.add(path.posix.normalize(dir + e));
-      }
-    } catch { notes.push(`Could not parse ${m}`); }
+  // manifests (any ecosystem) + stack
+  const manifests = files.map((f) => f.path).filter((p) => isManifest(p) || (/(^|\/)(Dockerfile|docker-compose\.ya?ml|compose\.ya?ml|schema\.prisma)$/.test(p) && p.split("/").length <= 3) || p === "README.md");
+  const packages = await readPackages(abs, files.map((f) => f.path));
+  const stack = new Set<string>(languages.slice(0, 4).filter((l) => l.lines > 0).map((l) => l.language));
+  const scripts: Record<string, string> = packages.find((p) => p.manifest === "package.json")?.scripts ?? {};
+  const ECO: Record<string, string> = { npm: "Node.js / npm", pip: "Python", python: "Python", cargo: "Rust / Cargo", go: "Go modules", maven: "Java / Maven", gradle: "JVM / Gradle", ruby: "Ruby / Bundler", composer: "PHP / Composer", dart: "Dart / Flutter", nuget: ".NET", mix: "Elixir / Mix", swiftpm: "Swift", vcpkg: "C++ / vcpkg", conan: "C++ / Conan", cmake: "C/C++ / CMake" };
+  for (const p of packages) {
+    stack.add(ECO[p.ecosystem] ?? p.ecosystem);
+    for (const d of p.deps) { const label = KNOWN_DEPS[d.name] ?? KNOWN_DEPS[d.name.toLowerCase()]; if (label) stack.add(label); }
   }
-  for (const m of manifests.filter((p) => /requirements\.txt$|pyproject\.toml$|Pipfile$/.test(p))) {
-    try {
-      const txt = (await fs.readFile(path.join(abs, m), "utf8")).toLowerCase();
-      for (const [d, label] of Object.entries(KNOWN_DEPS)) if (new RegExp(`(^|[\\s"'\\[])${d}([\\s=<>~!"'\\[,]|$)`, "m").test(txt)) stack.add(label);
-    } catch { /* ignore */ }
-  }
-  if (manifests.some((m) => m.endsWith("go.mod"))) stack.add("Go");
-  if (manifests.some((m) => m.endsWith("Cargo.toml"))) stack.add("Rust");
   if (manifests.some((m) => m.endsWith("Dockerfile"))) stack.add("Docker");
-
-  for (const f of files) {
-    const base = path.posix.basename(f.path, f.ext);
-    if (!CODE_EXT.has(f.ext)) continue;
-    const depth = f.path.split("/").length;
-    if (ENTRY_NAMES.includes(base) && depth <= 3) entryPoints.add(f.path);
-  }
-  // Next.js app router: pages and routes are entry points; keep it short
-  const entryList = [...entryPoints].filter((e) => fileSet.has(e) || !e.includes("/")).slice(0, 25);
-  if (entryPoints.size > 25) notes.push(`${entryPoints.size} entry-point candidates; showing 25.`);
+  const graph = await buildImportGraph(abs, files, packages);
+  const entryAll = await findEntryPoints(abs, files, packages, graph);
+  const entryList = entryAll.slice(0, 25);
+  if (entryAll.length > 25) notes.push(`${entryAll.length} entry-point candidates; showing 25.`);
 
   // import graph
-  const graph = await buildImportGraph(abs, files);
   const inDegree = new Map<string, number>();
   const folderEdges = new Map<string, number>();
   for (const [from, targets] of graph) {
@@ -319,7 +310,7 @@ export async function scanProject(root: string, opts: { maxDepth?: number; maxFi
   const mermaid = edges.length
     ? ["flowchart LR", ...edges.map(([k, n]) => { const [a, b] = k.split("|"); return `  ${id(a)}["${a}"] -->|${n}| ${id(b)}["${b}"]`; })].join("\n")
     : "";
-  if (!edges.length) notes.push("No cross-folder imports detected (non-JS/Python project, or a flat structure).");
+  if (!edges.length) notes.push("No cross-folder imports detected (flat structure, or the language links files in a way Unblackbox could not follow).");
 
   const largestFiles = files.filter((f) => CODE_EXT.has(f.ext)).sort((a, b) => b.lines - a.lines).slice(0, 8)
     .map((f) => ({ file: f.path, lines: f.lines }));
@@ -351,7 +342,11 @@ export async function scanProject(root: string, opts: { maxDepth?: number; maxFi
   return {
     root: abs,
     totals: { files: files.length, codeFiles: files.filter((f) => CODE_EXT.has(f.ext)).length, codeLines: languages.reduce((s, l) => s + l.lines, 0), truncated },
-    languages, stack: [...stack], manifests, scripts, entryPoints: entryList,
+    languages, stack: [...stack].slice(0, 40), manifests, scripts, entryPoints: entryList,
+    packages: packages.filter((p) => p.name).length ? {
+      list: packages.filter((p) => p.name).slice(0, 60).map((p) => ({ name: p.name, dir: p.dir || ".", ecosystem: p.ecosystem, entries: p.entries, dependsOn: internalDeps(p, packages) })),
+      graphMermaid: packageGraphMermaid(packages),
+    } : undefined,
     tree: buildTree(files, opts.maxDepth ?? 2), hubs, largestFiles,
     dangerZones: [...danger].map(([f, why]) => `${f}: ${why}`),
     folderGraphMermaid: mermaid,

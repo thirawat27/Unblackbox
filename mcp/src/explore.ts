@@ -1,14 +1,15 @@
 // Copyright (c) 2026 Thirawat Sinlapasomsak. All rights reserved.
 // Part of Unblackbox. Licensed under the Unblackbox Personal Use License (see LICENSE).
 // Code-exploration tools: facts a teacher needs before explaining a system.
-// All heuristics are regex-based and language-agnostic enough for typical
-// vibe-coded projects (JS/TS, Python). They report file:line so the assistant
-// can read the real code before teaching.
+// All heuristics are regex-based and work across programming languages.
+// They report file:line so the assistant can read the real code before teaching.
 import { execFile } from "node:child_process";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
-import { buildImportGraph, CODE_EXT, findEntryPoints, JS_EXT, KNOWN_DEPS, walk, type FileInfo } from "./scan.js";
+import { buildImportGraph, CODE_EXT, findEntryPoints, JS_EXT, KNOWN_DEPS, readText, walk, type FileInfo } from "./scan.js";
+import { findDefinitions, importSpecs } from "./languages.js";
+import { DEP_INFO, readPackages } from "./manifests.js";
 
 const exec = promisify(execFile);
 
@@ -22,7 +23,7 @@ async function load(root: string, filter: (f: FileInfo) => boolean = (f) => CODE
   const texts = new Map<string, string>();
   for (const f of files) {
     if (!filter(f) || f.bytes > 1_000_000) continue;
-    try { texts.set(f.path, await fs.readFile(path.join(abs, f.path), "utf8")); } catch { /* skip */ }
+    const t = await readText(abs, f); if (t !== null) texts.set(f.path, t);
   }
   return { abs, files, texts };
 }
@@ -47,20 +48,10 @@ export async function outlineFile(root: string, file: string) {
   const imports: string[] = [];
   const exports: string[] = [];
   const add = (kind: string, name: string, idx: number) => symbols.push({ kind, name, line: lineOf(text, idx) });
-  if (ext === ".py") {
-    for (const m of text.matchAll(/^(\s*)(async\s+)?def\s+(\w+)/gm)) add(m[1] ? "method" : "function", m[3], m.index!);
-    for (const m of text.matchAll(/^class\s+(\w+)/gm)) add("class", m[1], m.index!);
-    for (const m of text.matchAll(/^\s*(?:from\s+([\w.]+)\s+import|import\s+([\w.]+))/gm)) imports.push(m[1] ?? m[2]);
-    for (const m of text.matchAll(/^@(?:\w+\.)?(get|post|put|patch|delete|route)\(\s*['"]([^'"]+)/gm)) add("route", `${m[1].toUpperCase()} ${m[2]}`, m.index!);
-  } else {
-    for (const m of text.matchAll(/(?:^|\n)\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s*\*?\s*(\w+)/g)) add("function", m[1], m.index! + 1);
-    for (const m of text.matchAll(/(?:^|\n)\s*(?:export\s+)?(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s*)?(?:\([^)]*\)|\w+)\s*=>/g)) add("function", m[1], m.index! + 1);
-    for (const m of text.matchAll(/(?:^|\n)\s*(?:export\s+)?(?:default\s+)?class\s+(\w+)/g)) add("class", m[1], m.index! + 1);
-    for (const m of text.matchAll(/(?:^|\n)\s*(?:export\s+)?(?:interface|type)\s+(\w+)/g)) add("type", m[1], m.index! + 1);
-    for (const m of text.matchAll(/\b(?:app|router|server)\.(get|post|put|patch|delete|all)\(\s*['"`]([^'"`]+)/g)) add("route", `${m[1].toUpperCase()} ${m[2]}`, m.index!);
-    for (const m of text.matchAll(/export\s+(?:async\s+)?function\s+(GET|POST|PUT|PATCH|DELETE)\b/g)) add("route", `${m[1]} (Next.js route handler)`, m.index!);
-    for (const m of text.matchAll(/(?:import\s+(?:[^'"]*?\s+from\s+)?|require\(\s*)['"]([^'"]+)['"]/g)) imports.push(m[1]);
-    for (const m of text.matchAll(/export\s+(?:default\s+)?(?:async\s+)?(?:function|class|const|let|var|interface|type)\s+(\w+)/g)) exports.push(m[1]);
+  for (const d of findDefinitions(text, ext)) { add(d.kind, d.name, d.index); if (d.exported) exports.push(d.name); }
+  imports.push(...importSpecs(text));
+  for (const r of routesIn(rel, text)) symbols.push({ kind: "route", name: `${r.method} ${r.path}`, line: r.line });
+  if (JS_EXT.includes(ext)) {
     const cjs = text.match(/module\.exports\s*=\s*\{([^}]*)\}/);
     if (cjs) exports.push(...cjs[1].split(",").map((s) => s.split(":")[0].trim()).filter(Boolean));
     else if (/module\.exports\s*=\s*(\w+)/.test(text)) exports.push(text.match(/module\.exports\s*=\s*(\w+)/)![1] + " (default)");
@@ -83,7 +74,7 @@ export async function findSymbol(root: string, name: string, maxUsages = 60) {
   if (!/^[\w$.-]+$/.test(name)) throw new Error("Symbol name should be an identifier like createOrder or JWT_SECRET");
   const { texts } = await load(root);
   const esc = name.replace(/[.$]/g, "\\$&");
-  const defRe = new RegExp(`(?:function\\s*\\*?\\s*${esc}\\b|(?:const|let|var|class|interface|type)\\s+${esc}\\b|def\\s+${esc}\\b|^\\s*${esc}\\s*=|\\b${esc}\\s*:\\s*(?:async\\s*)?(?:function|\\())`, "m");
+  const defRe = new RegExp(`(?:\\b(?:function|func|fun|fn|def|defp|defn|sub|proc|procedure|class|struct|enum|interface|trait|type|typedef|module|mod|namespace|record|object|protocol|const|let|var|val|static|union|macro_rules!)\\s*\\*?\\s*(?:\\([^)]*\\)\\s*)?${esc}\\b|^\\s*${esc}\\s*(?::=|=[^=])|\\b${esc}\\s*:\\s*(?:async\\s*)?(?:function|\\()|#define\\s+${esc}\\b|^\\s*(?:[\\w:<>,\\[\\]*&]+\\s+)+[*&]?${esc}\\s*\\([^;]*\\)\\s*(?:const\\s*)?\\{?\\s*$)`, "mi");
   const useRe = new RegExp(`\\b${esc}\\b`, "g");
   const definitions: Array<{ file: string; line: number; code: string }> = [];
   const usages: Array<{ file: string; line: number; code: string }> = [];
@@ -107,6 +98,66 @@ export async function findSymbol(root: string, name: string, maxUsages = 60) {
 
 export interface Route { method: string; path: string; file: string; line: number; guards: string[]; framework: string }
 
+/** Route patterns of web frameworks in many languages (method group, path group). */
+const ROUTE_RULES: Array<{ re: RegExp; fw: string; ext?: RegExp; method?: string }> = [
+  { re: /\.(GET|POST|PUT|PATCH|DELETE|Get|Post|Put|Patch|Delete|Any|Handle|HandleFunc)\(\s*"([^"]+)"/g, fw: "go (net/http, gin, echo, chi, fiber)", ext: /\.go$/ },
+  { re: /#\[(get|post|put|patch|delete)\(\s*"([^"]+)"/g, fw: "actix/rocket", ext: /\.rs$/ },
+  { re: /@(Get|Post|Put|Patch|Delete|Request)Mapping\(\s*(?:value\s*=\s*|path\s*=\s*)?\{?\s*"([^"]*)"/g, fw: "spring", ext: /\.(java|kt|groovy)$/ },
+  { re: /\[Http(Get|Post|Put|Patch|Delete)\(\s*"([^"]*)"\s*\)\]/g, fw: "asp.net", ext: /\.cs$/ },
+  { re: /\.Map(Get|Post|Put|Patch|Delete)\(\s*"([^"]+)"/g, fw: "asp.net minimal api", ext: /\.cs$/ },
+  { re: /@(Get|Post|Put|Patch|Delete)\(\s*['"`]([^'"`]*)['"`]/g, fw: "nestjs", ext: /\.ts$/ },
+  { re: /Route::(get|post|put|patch|delete|any)\(\s*['"]([^'"]+)['"]/g, fw: "laravel", ext: /\.php$/ },
+  { re: /\$app->(get|post|put|patch|delete)\(\s*['"]([^'"]+)['"]/g, fw: "slim/lumen", ext: /\.php$/ },
+  { re: /^\s*(get|post|put|patch|delete)\s+['"]([^'"]+)['"]/gm, fw: "rails/sinatra/phoenix", ext: /\.(rb|ex|exs)$/ },
+  { re: /^\s*resources?\s+:(\w+)()/gm, fw: "rails resources", ext: /\.rb$/, method: "ANY" },
+  { re: /\b(get|post|put|patch|delete)\(\s*"([^"]+)"\s*\)\s*\{/g, fw: "ktor", ext: /\.kt$/ },
+  { re: /\.(get|post|put|patch|delete)\(\s*"([^"]+)"\s*,\s*\w+/g, fw: "javalin/vapor/spark", ext: /\.(java|kt|swift)$/ },
+];
+
+/** Routes declared in one file, for any supported framework (Express-style mounts are resolved in findRoutes). */
+function routesIn(file: string, text: string, mount?: { prefix: string; guards: string[] }): Route[] {
+  const routes: Route[] = [];
+  const ext = path.extname(file).toLowerCase();
+  if (JS_EXT.includes(ext)) {
+    for (const m of text.matchAll(/\b(app|router|server|\w+Router)\.(get|post|put|patch|delete|all)\(\s*['"`]([^'"`]+)['"`]\s*,([^\n]*)/g)) {
+      const inlineGuards = m[4].split(",").map((s) => s.trim()).filter((s) => /^[a-zA-Z_]\w*$/.test(s));
+      const p = mount ? (mount.prefix.replace(/\/$/, "") + (m[3] === "/" ? "" : m[3])) || "/" : m[3];
+      routes.push({ method: m[2].toUpperCase(), path: p, file, line: lineOf(text, m.index!), guards: [...(mount?.guards ?? []), ...inlineGuards], framework: "express-like" });
+    }
+    const next = file.match(/^(?:src\/)?app\/(.*)\/route\.(?:t|j)sx?$/);
+    if (next) for (const m of text.matchAll(/export\s+(?:async\s+)?(?:function|const)\s+(GET|POST|PUT|PATCH|DELETE)\b/g)) routes.push({ method: m[1], path: "/" + next[1].replace(/\(.*?\)\//g, ""), file, line: lineOf(text, m.index!), guards: [], framework: "next-app-router" });
+    const pagesApi = file.match(/^(?:src\/)?pages\/(api\/.*)\.(?:t|j)sx?$/);
+    if (pagesApi) routes.push({ method: "ANY", path: "/" + pagesApi[1].replace(/\/index$/, ""), file, line: 1, guards: [], framework: "next-pages-api" });
+  } else if (ext === ".py") {
+    for (const m of text.matchAll(/^@(\w+)\.(get|post|put|patch|delete|route)\(\s*['"]([^'"]+)['"]([^)]*)\)/gm)) {
+      const methods = m[2] === "route" ? (m[4].match(/methods\s*=\s*\[([^\]]*)\]/)?.[1].replace(/['"\s]/g, "") || "GET") : m[2].toUpperCase();
+      const deps = [...m[4].matchAll(/Depends\((\w+)\)/g)].map((d) => d[1]);
+      if (/@login_required|current_user|Depends\(get_current_user/.test(text.slice(m.index!, m.index! + 400))) deps.push("auth-check");
+      routes.push({ method: methods.toUpperCase(), path: m[3], file, line: lineOf(text, m.index!), guards: deps, framework: m[1] === "app" || m[1] === "router" ? "fastapi/flask" : m[1] });
+    }
+    for (const m of text.matchAll(/\bpath\(\s*['"]([^'"]*)['"]\s*,\s*([\w.]+)/g)) routes.push({ method: "ANY", path: "/" + m[1], file, line: lineOf(text, m.index!), guards: [], framework: "django" });
+  } else if (ext === ".rs") {
+    for (const m of text.matchAll(/\.route\(\s*"([^"]+)"\s*,\s*([^;]*?)\)\s*(?:\.|;|$)/gm)) for (const h of m[2].matchAll(/\b(get|post|put|patch|delete)\(/g)) routes.push({ method: h[1].toUpperCase(), path: m[1], file, line: lineOf(text, m.index!), guards: [], framework: "axum" });
+  }
+  for (const r of ROUTE_RULES) {
+    if (r.ext && !r.ext.test(file)) continue;
+    for (const m of text.matchAll(r.re)) {
+      let method = r.method ?? m[1].toUpperCase();
+      let p = m[2] ?? "";
+      if (/^HANDLE/.test(method) || method === "ANY" || method === "REQUEST") { const g = p.match(/^(GET|POST|PUT|PATCH|DELETE)\s+(.*)$/); method = g ? g[1] : "ANY"; if (g) p = g[2]; }
+      if (r.fw === "rails resources") p = "/" + m[1];
+      // the route's own line, plus the line above when it is an attribute like [Authorize] / @PreAuthorize
+      const lineEnd = text.indexOf("\n", m.index!);
+      const lineStartAt = text.lastIndexOf("\n", m.index!) + 1;
+      const prevLine = text.slice(text.lastIndexOf("\n", Math.max(0, lineStartAt - 2)) + 1, lineStartAt);
+      const near = (/^\s*[[@]/.test(prevLine) ? prevLine : "") + text.slice(lineStartAt, lineEnd < 0 ? undefined : lineEnd);
+      const guards = /\[Authorize|@PreAuthorize|@Secured|middleware\(\s*['"]auth|before_action\s+:authenticate|RequireAuth|AuthGuard|login_required/i.test(near) ? ["auth-check"] : [];
+      routes.push({ method, path: p.startsWith("/") || !p ? p || "/" : "/" + p, file, line: lineOf(text, m.index!), guards, framework: r.fw });
+    }
+  }
+  return routes;
+}
+
 export async function findRoutes(root: string) {
   const { files, texts } = await load(root);
   const fileSet = new Set(files.map((f) => f.path));
@@ -128,34 +179,7 @@ export async function findRoutes(root: string) {
       if (f) mounts.set(f, { prefix: m[1], guards: args.slice(0, -1) });
     }
   }
-  for (const [file, text] of texts) {
-    const ext = path.extname(file);
-    if (JS_EXT.includes(ext)) {
-      const mount = mounts.get(file);
-      for (const m of text.matchAll(/\b(app|router|server|\w+Router)\.(get|post|put|patch|delete|all)\(\s*['"`]([^'"`]+)['"`]\s*,([^\n]*)/g)) {
-        const inlineGuards = m[4].split(",").map((s) => s.trim()).filter((s) => /^[a-zA-Z_]\w*$/.test(s));
-        const p = mount ? (mount.prefix.replace(/\/$/, "") + (m[3] === "/" ? "" : m[3])) || "/" : m[3];
-        routes.push({ method: m[2].toUpperCase(), path: p, file, line: lineOf(text, m.index!), guards: [...(mount?.guards ?? []), ...inlineGuards], framework: "express-like" });
-      }
-      const next = file.match(/^(?:src\/)?app\/(.*)\/route\.(?:t|j)sx?$/);
-      if (next) for (const m of text.matchAll(/export\s+(?:async\s+)?(?:function|const)\s+(GET|POST|PUT|PATCH|DELETE)\b/g)) {
-        routes.push({ method: m[1], path: "/" + next[1].replace(/\(.*?\)\//g, ""), file, line: lineOf(text, m.index!), guards: [], framework: "next-app-router" });
-      }
-      const pagesApi = file.match(/^(?:src\/)?pages\/(api\/.*)\.(?:t|j)sx?$/);
-      if (pagesApi) routes.push({ method: "ANY", path: "/" + pagesApi[1].replace(/\/index$/, ""), file, line: 1, guards: [], framework: "next-pages-api" });
-    } else if (ext === ".py") {
-      for (const m of text.matchAll(/^@(\w+)\.(get|post|put|patch|delete|route)\(\s*['"]([^'"]+)['"]([^)]*)\)/gm)) {
-        const methods = m[2] === "route" ? (m[4].match(/methods\s*=\s*\[([^\]]*)\]/)?.[1].replace(/['"\s]/g, "") || "GET") : m[2].toUpperCase();
-        const deps = [...m[4].matchAll(/Depends\((\w+)\)/g)].map((d) => d[1]);
-        const after = text.slice(m.index!, m.index! + 400);
-        if (/@login_required|current_user|Depends\(get_current_user/.test(after)) deps.push("auth-check");
-        routes.push({ method: methods.toUpperCase(), path: m[3], file, line: lineOf(text, m.index!), guards: deps, framework: m[1] === "app" || m[1] === "router" ? "fastapi/flask" : m[1] });
-      }
-      for (const m of text.matchAll(/\bpath\(\s*['"]([^'"]*)['"]\s*,\s*([\w.]+)/g)) {
-        routes.push({ method: "ANY", path: "/" + m[1], file, line: lineOf(text, m.index!), guards: [], framework: "django" });
-      }
-    }
-  }
+  for (const [file, text] of texts) routes.push(...routesIn(file, text, mounts.get(file)));
   const AUTH = /auth|login|session|protect|guard|jwt|token|verify/i;
   const enriched = routes.map((r) => ({ ...r, protected: r.guards.some((g) => AUTH.test(g)) }));
   const lines = ["flowchart LR", '  C(["Client"])'];
@@ -189,6 +213,11 @@ export async function listEnvVars(root: string) {
     for (const m of text.matchAll(/import\.meta\.env\.(\w+)/g)) add(m[1], file, lineOf(text, m.index!));
     for (const m of text.matchAll(/os\.(?:environ\.get|getenv)\(\s*['"](\w+)['"](?:\s*,\s*([^)]+))?\)/g)) add(m[1], file, lineOf(text, m.index!), m[2]?.trim());
     for (const m of text.matchAll(/os\.environ\[\s*['"](\w+)['"]\s*\]/g)) add(m[1], file, lineOf(text, m.index!));
+    // other languages: Rust env::var / env!, Go os.Getenv, Java System.getenv, C# Environment.GetEnvironmentVariable,
+    // C/PHP/Lua getenv, Ruby ENV[], PHP $_ENV / env(), Deno/Bun, Elixir System.get_env, Dart Platform.environment, Swift ProcessInfo
+    for (const m of text.matchAll(/(?:env::var(?:_os)?|\benv!|option_env!|os\.(?:Getenv|LookupEnv)|System\.getenv|GetEnvironmentVariable|\bgetenv|ENV\.fetch|Deno\.env\.get|System\.get_env|\benv)\(\s*['"](\w+)['"]\s*(?:,\s*(['"][^'"]*['"]|[\w.]+))?\)(?:[\s\S]{0,40}?unwrap_or(?:_else)?\(\s*(?:\|\|\s*)?(?:String::from\()?("[^"]*"))?/g)) add(m[1], file, lineOf(text, m.index!), m[2] ?? m[3]);
+    for (const m of text.matchAll(/(?:\bENV|\$_ENV|\$_SERVER|Platform\.environment|processInfo\.environment|Bun\.env)\[\s*['"](\w+)['"]\s*\](?:\s*(?:\|\||\?\?|or)\s*(['"][^'"]*['"]))?/g)) add(m[1], file, lineOf(text, m.index!), m[2]);
+    for (const m of text.matchAll(/\b(?:Bun\.env|Deno\.env)\.(\w+)/g)) add(m[1], file, lineOf(text, m.index!));
   }
   const documented = new Set<string>();
   for (const f of files.filter((f) => /(^|\/)\.env\.(example|sample|template)$|(^|\/)env\.example$/.test(f.path))) {
@@ -233,22 +262,19 @@ export async function explainDependencies(root: string) {
   const abs = path.resolve(root);
   const out: Array<{ name: string; version: string; dev: boolean; purpose: string; manifest: string }> = [];
   const { files } = await walk(abs, 5000);
-  for (const m of files.filter((f) => /(^|\/)package\.json$/.test(f.path) && f.path.split("/").length <= 3)) {
-    try {
-      const pkg = JSON.parse(await fs.readFile(path.join(abs, m.path), "utf8"));
-      for (const [dev, deps] of [[false, pkg.dependencies], [true, pkg.devDependencies]] as const) {
-        for (const [name, version] of Object.entries(deps ?? {})) out.push({ name, version: String(version), dev, purpose: KNOWN_DEPS[name] ?? MORE_DEPS[name] ?? (name.startsWith("@types/") ? "TypeScript type definitions" : "?"), manifest: m.path });
-      }
-    } catch { /* skip */ }
-  }
-  for (const m of files.filter((f) => /(^|\/)requirements[\w-]*\.txt$/.test(f.path))) {
-    const txt = await fs.readFile(path.join(abs, m.path), "utf8").catch(() => "");
-    for (const line of txt.split("\n")) {
-      const d = line.trim().match(/^([A-Za-z0-9_.\-\[\]]+)\s*([=<>~!].*)?$/);
-      if (!d || line.trim().startsWith("#")) continue;
-      const name = d[1].replace(/\[.*\]/, "").toLowerCase();
-      out.push({ name, version: d[2]?.trim() ?? "*", dev: false, purpose: KNOWN_DEPS[name] ?? MORE_DEPS[name] ?? "?", manifest: m.path });
-    }
+  const pkgs = await readPackages(abs, files.map((f) => f.path));
+  const internal = new Set(pkgs.map((p) => p.name.toLowerCase().replace(/_/g, "-")));
+  const seen = new Set<string>();
+  const purposeOf = (name: string) => {
+    const tries = [name, name.toLowerCase(), name.replace(/_/g, "-"), name.split(/[/:]/).pop()!, name.split(":")[1] ?? ""];
+    for (const t of tries) { const hit = KNOWN_DEPS[t] ?? MORE_DEPS[t] ?? DEP_INFO[t]; if (hit) return hit; }
+    return name.startsWith("@types/") ? "TypeScript type definitions" : "?";
+  };
+  for (const p of pkgs) for (const d of p.deps) {
+    if (internal.has(d.name.toLowerCase().replace(/_/g, "-"))) continue;
+    const k = `${p.ecosystem}|${d.name}|${d.dev}`;
+    if (seen.has(k)) continue; seen.add(k);
+    out.push({ name: d.name, version: d.version, dev: d.dev, purpose: purposeOf(d.name), manifest: p.manifest });
   }
   return {
     count: out.length, dependencies: out,
@@ -272,6 +298,13 @@ const RISK_RULES: Array<{ id: string; re: RegExp; severity: "high" | "medium" | 
   { id: "error-details-leak", re: /res\.(?:status\(\s*500\s*\)\.)?(?:send|json)\(\s*(?:err|error)(?:\.stack|\.message)?\s*\)/, severity: "medium", why: "Sends internal error details to the user; can leak paths, SQL, or secrets." },
   { id: "debug-mode", re: /DEBUG\s*=\s*True|app\.run\([^)]*debug\s*=\s*True/, severity: "medium", why: "Debug mode in production shows internals and may allow code execution (Flask debugger)." },
   { id: "disabled-tls-check", re: /rejectUnauthorized\s*:\s*false|verify\s*=\s*False|NODE_TLS_REJECT_UNAUTHORIZED/, severity: "high", why: "TLS certificate checks are turned off, so traffic can be intercepted." },
+  { id: "sql-format-string", re: /(?:fmt\.Sprintf|format!|String\.format|sprintf|\$"|f")\(?\s*"?\s*(?:SELECT|INSERT|UPDATE|DELETE)\b[^"]*(?:%[sdv]|\{)/i, severity: "high", why: "SQL text built with string formatting. If a value comes from a user it allows SQL injection; use query parameters instead." },
+  { id: "command-execution", re: /Command::new\(|exec\.Command\(|Runtime\.getRuntime\(\)\.exec|Process\.Start\(|\bsystem\s*\(|\bpopen\s*\(|shell_exec\(|passthru\(|child_process\.(?:exec|spawn)|subprocess\.(?:run|Popen|call)\(|os\.system\(|`[^`]*#\{/, severity: "medium", why: "Runs another program. If any part of the command comes from users or downloaded data, attackers may run their own commands." },
+  { id: "unsafe-deserialize", re: /pickle\.loads?\(|yaml\.load\((?![^)]*SafeLoader)|unserialize\(|BinaryFormatter|ObjectInputStream|Marshal\.load/, severity: "high", why: "Turns untrusted bytes back into live objects; crafted input can run code." },
+  { id: "unsafe-block", re: /\bunsafe\s*\{|\bunsafe\s+fn\b|\bunsafe\s+(?:class|struct|void)/, severity: "medium", why: "Memory-safety checks are switched off here. A mistake can crash or corrupt memory like in C, so this code needs extra care.", ext: /\.(rs|cs|go)$/ },
+  { id: "c-unsafe-function", re: /\b(?:strcpy|strcat|sprintf|gets|scanf)\s*\(/, severity: "medium", why: "Classic C functions that do not check buffer size; long input can overflow memory.", ext: /\.(c|h|cc|cpp|cxx|hpp|m|mm)$/ },
+  { id: "crash-on-error", re: /\.unwrap\(\)|\.expect\(\s*"|panic!\(|\bpanic\(|log\.Fatal|\bdie\(|os\.Exit\(1\)/, severity: "low", why: "Stops the whole program when something goes wrong. Fine in tests and start-up; in normal paths, handling the error is safer." },
+  { id: "weak-hash", re: /\b(?:md5|sha1)\b\s*\(|MD5\.Create|SHA1\.Create|MessageDigest\.getInstance\(\s*"(?:MD5|SHA-?1)"|hashlib\.(?:md5|sha1)\(/i, severity: "medium", why: "MD5/SHA-1 are broken for security (e.g. passwords, signatures). Fine for checksums; for passwords use bcrypt/argon2." },
   { id: "todo", re: /\b(?:TODO|FIXME|HACK|XXX)\b/, severity: "low", why: "Unfinished work the AI or a developer left behind; worth knowing what is incomplete." },
 ];
 
@@ -336,7 +369,7 @@ export async function readingOrder(root: string, max = 15) {
   const abs = path.resolve(root);
   const { files } = await walk(abs, 5000);
   const graph = await buildImportGraph(abs, files);
-  const entries = await findEntryPoints(abs, files);
+  const entries = await findEntryPoints(abs, files, undefined, graph);
   const inDeg = new Map<string, number>();
   for (const t of graph.values()) for (const f of t) inDeg.set(f, (inDeg.get(f) ?? 0) + 1);
   // Entry points whose imports reach the most files first

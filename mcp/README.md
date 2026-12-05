@@ -6,12 +6,14 @@ Part of [Unblackbox](../README.md). It pairs with the Unblackbox agent skill, bu
 
 ## Tools (21)
 
+Works with **any programming language**: one language table (70+ file types) drives definitions, imports, entry points, env vars and risks, instead of per-language special cases.
+
 ### Understand the project
 
 | Tool | What it returns |
 |---|---|
-| `scan_project` | File tree, detected stack, scripts, entry points, hub files, danger zones, folder import graph and an **ER diagram** of the data model (SQL / Prisma / Django / SQLAlchemy) |
-| `find_routes` | Every HTTP route (Express-style, Next.js, FastAPI/Flask, Django) with full path, file:line, guards, 🔒 if protected, unprotected write routes, Mermaid diagram |
+| `scan_project` | File tree, languages, detected stack, packages of any ecosystem (npm, pip, Cargo, Go, Maven, Gradle, Composer, Bundler, NuGet, pub, Mix, SwiftPM, CMake...), scripts, entry points, hub files, danger zones, folder import graph and an **ER diagram** of the data model (SQL / Prisma / Django / SQLAlchemy) |
+| `find_routes` | Every HTTP route (Express, Next.js, FastAPI/Flask, Django, Go gin/echo/chi, Spring, ASP.NET, Laravel, Rails, Ktor, axum, actix...) with full path, file:line, guards, 🔒 if protected, unprotected write routes, Mermaid diagram |
 | `outline_file` | Functions, classes, routes with line numbers, imports/exports, who imports the file, its role |
 | `find_symbol` | Where a function/variable/env var is defined and every place it's used |
 | `dependency_graph` | Mermaid graph of what a file imports and what imports it |
@@ -91,7 +93,7 @@ claude mcp add unblackbox -- node /path/to/Unblackbox/mcp/dist/index.js
 npm test
 ```
 
-The tests start the server over stdio, call every tool against [`examples/shop-app`](../examples/shop-app) and check the results. `npm run build` copies the teaching guides from `skills/unblackbox` into `guides/`, so the skill and the server always teach the same way.
+The tests start the server over stdio, call every tool against [`examples/shop-app`](../examples/shop-app), and run the exploration tools on [`examples/polyglot`](../examples/polyglot) (Go, Rust, Java, C, C#, PHP, Ruby, BASIC). `npm run build` copies the teaching guides from `skills/unblackbox` into `guides/`, so the skill and the server always teach the same way.
 
 ## License
 
