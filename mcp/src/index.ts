@@ -11,9 +11,13 @@ import { dependencyGraph, explainDependencies, findRisks, findRoutes, findSymbol
 import { explainTerm } from "./glossary.js";
 import { getGuide, type Mode } from "./guide.js";
 import { buildLearningMap, saveVisual } from "./visuals.js";
+import { readFileSync } from "node:fs";
+
+// Single source of truth for the version: package.json (dist/index.js -> ../package.json).
+const VERSION: string = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 
 const server = new McpServer(
-  { name: "unblackbox", version: "0.2.0" },
+  { name: "unblackbox", version: VERSION },
   {
     instructions:
       "Unblackbox helps people who build software with AI actually understand their system. " +
