@@ -113,7 +113,7 @@ server.registerTool("set_level", {
 
 server.registerTool("set_preferences", {
   title: "Set how much detail to give",
-  description: "Remembers how long replies should be for this user and project. 'short' (default): about one screen plus a numbered menu of what to open next, with the full material saved to a file. 'normal': the standard structure, kept tight. 'detailed': everything in the chat. Call when the user says things like 'shorter', 'too long', 'just the gist', 'more detail', 'explain everything'.",
+  description: "Remembers how long replies should be for this user and project. 'short' (default): one main idea, about a minute to read, plus a numbered menu of what to open next, with the full material saved to a file. 'normal': the standard structure, kept tight. 'detailed': everything in the chat. Call when the user says things like 'shorter', 'too long', 'just the gist', 'more detail', 'explain everything'.",
   inputSchema: { path: pathArg, detail: z.enum(["short", "normal", "detailed"]) },
 }, async ({ path, detail }) => {
   try { return json(await setPreferences(path, detail)); } catch (e) { return fail(e); }

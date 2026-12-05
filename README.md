@@ -18,7 +18,7 @@ Use either one alone, or both together for the best results.
 1. **System map.** A plain-language tour of *your* project: an analogy, an architecture diagram, one real user action traced step by step through the actual files, the data model, "where do I change X / where do I look when Y breaks", how to run, debug and release it, and the danger zones.
 2. **Explain-as-you-go.** After the AI changes code, a short *Learning note*: what changed, why, one concept worth learning, how to check it yourself, and a small change to try.
 3. **Quizzes.** 3 to 5 questions about your own code (explain, locate, trace, predict, debug, trade-off) with confidence ratings, which catch the "I thought I understood it" illusion.
-4. **Short by default.** Each answer fits on about one screen and ends with a numbered menu of what to open next; the full map is saved to `.unblackbox/SYSTEM_MAP.md`. Say "more detail" or "shorter" and it remembers.
+4. **Short by default.** Each answer teaches one main idea in about a minute of reading, in plain words with every technical term explained, and ends with a numbered menu of what to open next; the full map is saved to `.unblackbox/SYSTEM_MAP.md`. Say "more detail" or "shorter" and it remembers.
 5. **Learning journal.** `.unblackbox/` in your project remembers what you learned, schedules reviews (spaced repetition) and builds a visual notebook, `learning-map.html`, with all your diagrams and concepts.
 
 ### Comprehension levels

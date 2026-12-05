@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: beginner-asks-about-login-thai
+expected_outcome: |
+  A Thai explanation of how this shop app's login works, written for a beginner: the idea in everyday words first, every technical term (auth, token, JWT, middleware, server, database, 401...) glossed in plain Thai on first use, only a handful of new terms, and a "customer can't log in" checklist described by what the owner would see, pointing at the real files.
+context:
+  scaffold_script: place-files.sh

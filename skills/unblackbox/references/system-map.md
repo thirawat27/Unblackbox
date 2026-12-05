@@ -20,22 +20,24 @@ The Unblackbox MCP helps: `scan_project` (stack, scripts, entry points, import g
 
 ```mermaid
 flowchart LR
-  ...4-7 boxes...
+  ...4-6 boxes...
 ```
 
 | If... | Look at |
 |---|---|
 | <most likely failure/change 1> | `path` |
 | <2> | `path` |
-| <3> | `path` |
+| <3 (optional)> | `path` |
 
-**Run it:** `<command>` · **Common errors:** `<error 1>` → <part>, `<error 2>` → <part>
+⚠️ <one line, only if something can cost money, data or security soon>
 
-**Predict:** <one question>
+**Guess first:** <one question (optional)>
 
 📄 Full map saved to `.unblackbox/SYSTEM_MAP.md`
-**Open next:** ① trace one action ② run / debug / release ③ danger zones ④ data ⑤ quiz me
+**Open next:** ① follow one customer action step by step ② how to start it / what to do when it breaks ③ risky spots ④ what data it stores ⑤ quiz me
 ```
+
+Keep this to about 15 to 25 lines (a minute to read). For L0 to L1, every label above is in everyday words: diagram boxes say "Shop pages" or "Login check" with the file name as a second line, the table rows are things the user would notice ("customers can't log in"), and errors are described by what they see ("a message saying you're not logged in") with the code (`401`) in brackets. The template headings ("Predict", "Danger zones", "Trace") are for you; write them in plain words in the user's language.
 
 Everything below is the full map: it goes into `.unblackbox/SYSTEM_MAP.md` for `short`, or into the chat for `normal` / `detailed`.
 
@@ -142,6 +144,10 @@ Debug switches: `DEBUG=app:*` (verbose logs), `LOG_LEVEL=debug`.
 - **Monorepo / multiple services:** one box per service in the big picture, and trace a flow that crosses services.
 
 ## Common mistakes to avoid
+
+- Writing for an engineer when the reader is a beginner: a reply full of correct but unexplained terms (endpoint, JWT, middleware, migration, env var) reads as noise. Every term gets a plain gloss on first use, and at L0 to L1 keep to a handful of new terms per reply. Compare:
+  - ❌ "`POST /api/orders` hits `requireAuth`, which verifies the JWT; on failure it returns 401."
+  - ✅ "When you press *Pay*, the page sends the order to the server (the computer that runs the shop). Before saving it, a guard checks the customer's login pass (`src/middleware/auth.js`). No pass → the customer sees 'please log in' (technically a *401* error)."
 
 - Listing every folder ("`utils/` contains utilities"). The reader learns nothing; explain what matters.
 - Generic framework explanations not checked against the code.

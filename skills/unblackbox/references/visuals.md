@@ -20,7 +20,7 @@ For a first tour, the best pair is usually **architecture + sequence of one real
 
 1. **4 to 9 boxes.** More than that is two diagrams.
 2. **Real names.** Label boxes with the user's terms *and* the file: `Login check<br/>middleware/auth.js`.
-3. **Verbs on arrows.** `-->|POST /api/orders|` or `-->|checks token|`, not bare arrows.
+3. **Verbs on arrows.** `-->|sends the order|` or `-->|checks login pass|`, not bare arrows. Technical labels like `POST /api/orders` are fine from L2 up; for beginners use plain verbs.
 4. **Number the steps** in sequence diagrams (`autonumber`) so the text can refer to "step 3".
 5. **Highlight the path that matters** (`classDef hot fill:#ffe4b5` or a ⚠️ on danger zones) and keep the rest plain.
 6. **One sentence on how to read it**, right under the diagram.

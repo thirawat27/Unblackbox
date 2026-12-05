@@ -22,7 +22,7 @@ export interface ConceptsFile {
   concepts: Record<string, Concept>;
 }
 
-/** How much to say per reply: short = one screen + a menu (default), normal, detailed = everything in chat. */
+/** How much to say per reply: short = one main idea, about a minute to read, + a menu (default), normal, detailed = everything in chat. */
 export type Detail = "short" | "normal" | "detailed";
 
 const INTERVAL_DAYS = [1, 2, 4, 7, 14, 30];
