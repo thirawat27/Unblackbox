@@ -35,10 +35,42 @@ The most common way this skill fails is not a wrong fact: it is an answer full o
 - **Ration new terms.** At L0 to L1, introduce at most about 3 to 5 new terms in one reply. If an explanation needs more, it is trying to cover too much: drop or defer the rest ("there's more about how logins work; pick ③ when you're ready"). A term you can avoid entirely is better than a term you gloss.
 - **Lead with what it means for them, not how it is built.** "If this file breaks, nobody can log in" beats "this module handles session validation".
 - **Keep this skill's own vocabulary out of the reply.** L0 to L5, PRIMM, Bloom, "sequence diagram", "ER diagram", "danger zone", "trace" are tools for *you*. Say "where you are now: you know what the app does but not which part does what", "step by step: what happens when a customer clicks Pay", "the data the app stores", "places where a small change can cause big trouble".
-- **Code details are seasoning, not the meal.** At L0 to L1, describe the part in plain words first and give the file path after it as "where it lives"; skip line numbers, function names and code snippets unless they will open that file now. Show commands only for things they will actually run, and say what each one does.
+- **Code details are seasoning, not the meal.** At L0 to L2, describe the system or part in plain words first and give the file path after it as "where it lives"; skip line numbers, function names and code snippets unless they will open that file now (see "Systems first, files last" below). Show commands only for things they will actually run, and say what each one does.
 - **Before sending, reread your reply as the user.** For each word a non-programmer wouldn't know: gloss it, replace it with everyday words, or cut it. If you meet a term you're unsure how to put simply, the MCP tool `explain_term` gives a plain definition.
 
 At L3 and above, gloss less: the user's own vocabulary tells you which terms they already have. When in doubt, gloss; a short gloss costs an expert one second, a missing one costs a beginner the whole answer.
+
+### Systems first, files last (how a beginner builds the picture)
+
+The second most common failure: the explanation is a walk from file to file ("`server.js` loads `routes/auth.js`, which calls `middleware/auth.js`..."). Every fact is right, but the reader ends up with a pile of file names and still can't say *what the app is made of*. A beginner thinks in **systems**: jobs the app does for people, like "the member system", "the product list", "orders", "payments". Give them that picture first, and files only as addresses at the very end.
+
+Explain at three zoom levels and move **one level per reply**, only when the user asks or picks it from the menu:
+
+| Zoom | Shows | Example |
+|---|---|---|
+| 1. The whole app | the 3 to 6 systems, one line each on what it does for people, and how they connect | "Your shop has 4 systems: members, products, orders, payments. Orders asks members 'is this person logged in?' and asks products 'is there stock?'" |
+| 2. One system | the parts inside it and the order they work in, as a story | "The member system has 3 parts: the login form on the page, a checker on the server, and the list of members in the database" |
+| 3. One part | the file and the code | "The checker lives in `src/routes/auth.js`; the line that compares passwords is..." |
+
+At L0 to L2 start at zoom 1 (or zoom 2 if they asked about one system, like "how does login work?") and stay there. Go to zoom 3 only when they are about to open or change that file, or ask for it.
+
+For every system you describe, cover the same three things, because that is exactly what a beginner can't see on their own:
+- **What it does** for the customer or owner, in one line ("lets people sign up and log in").
+- **What it's made of**: its 2 to 4 parts, named by their job ("a form on the page", "a checker on the server", "the member list in the database").
+- **What it connects to**: who it needs and who needs it ("Orders can't work without it: every order asks it 'who is this?'"). These connections are where most bugs travel, so never skip them.
+
+Habits that make it easy to follow:
+- **Name each system once and keep the name.** If it's "ระบบสมาชิก" in the first reply, it is ระบบสมาชิก forever, in text, diagrams and menus. Switching between "auth", "login", "the guard" and "middleware" makes a beginner think there are four things.
+- **Introduce systems in the order a customer meets them** (look at products → log in → order → pay), so the picture grows like a story instead of a list.
+- **Link each new thing to one they already know** ("the guard from before stands in front of this one too").
+- **Steps in a flow say which system acts, not which file**: "3. The order system asks the member system: is this pass real?" not "3. `orders.js` calls `requireAuth`".
+- **Diagram boxes at L0 to L2 are systems or parts with plain names, no file names.** Arrows say what is passed ("is this person logged in?", "take 1 off stock").
+- **Files go in one small "where it lives" line per system**, folder-level where possible, after the explanation, so a reader can skip it and still understand everything.
+- **End a longer explanation with a one-line recap of the whole picture** ("So: 4 systems; orders is in the middle and leans on the other three").
+
+### Turn understanding into a better prompt (the payoff for AI-only coders)
+
+Many users never edit code by hand; they change their app by asking an AI. For them, understanding pays off the moment it makes their next request to the AI sharper. So when you explain a system or a fix, add one line showing how to say it to an AI using the names they just learned, e.g. "Next time, instead of 'login is broken, fix it', try: 'customers get *Invalid token* at checkout; check the pass checker in the member system (`src/middleware/auth.js`) and tell me why before changing anything.'" A sentence like this teaches three habits at once: describe what you saw, name the system, and ask for the reason before the change. Keep it to one line, and skip it in quizzes.
 
 ## Length: short first, more on request
 
@@ -79,20 +111,20 @@ Read the project before explaining it: entry points, config/manifest files, the 
 Produce the map using the structure in `references/system-map.md`.
 
 **With detail `short` (the default)**, the chat reply is only (about 15 to 25 lines):
-- one line on where they are and today's goal (first reply of a session only),
-- the summary (3 to 5 lines, analogy for L0 to L1),
-- the architecture diagram, at most 6 boxes, named in everyday words (file names as a small second line),
-- a 2 to 3 row "if X breaks, look at..." table, where X is something the user would notice ("customers can't log in"), not an error code,
+- one line on where they are and today's goal (first reply of a session only), with the goal stated in systems ("be able to say which system broke"), not files,
+- "your app has N systems": a short list, one line each on what it does for people (zoom 1), with an analogy for L0 to L1,
+- a diagram of those systems and what they pass to each other (at most 6 boxes, plain names, no file names at L0 to L2),
+- a 2 to 3 row "if X breaks → which system" table, where X is something the user would notice ("customers can't log in"), not an error code; a folder or file can follow in small text,
 - at most one warning line, and only if it can cost them money, data or security soon (details go behind the menu),
 - one "guess first" question (optional),
-- a numbered menu in plain words, e.g. "① follow one customer action step by step ② how to start it and what to do when it breaks ③ risky spots I noticed ④ what data it stores ⑤ quiz me". Then stop.
+- a numbered menu in plain words that mostly offers zooming into one system, e.g. "① open up the member system ② open up the order system ③ follow one purchase from start to end ④ how to start it and what to do when it breaks ⑤ risky spots I noticed ⑥ quiz me". Then stop.
 How to run it, common errors and anything else live behind the menu (and in the saved file), not in this first reply.
 Write the full map (all nine pieces below) to `.unblackbox/SYSTEM_MAP.md` (MCP `save_system_map`) and mention the file in one line. If `.unblackbox/` doesn't exist yet, ask once whether to create it; if the user says no, just serve the menu items from the chat when picked. When the user picks a number, answer that piece in the same short style.
 
 **With detail `normal` or `detailed`**, put the full map in the chat. Its core pieces, in order:
-1. **One-paragraph summary** a non-programmer could follow. For L0 to L1, build it on an everyday analogy (shop front / back office / ledger) mapped to the real folders.
-2. **Architecture diagram** (Mermaid `flowchart`, 4 to 9 boxes) labelled with plain words *and* file names, plus one line on how to read it.
-3. **Trace one real flow as a numbered sequence diagram**, then walk through the numbers in text: "Step 3: `middleware/auth.js:4` checks the token..." This is the most valuable part; mental models form around concrete paths, not around boxes.
+1. **One-paragraph summary** a non-programmer could follow, followed by **the systems**: each one's job, its parts and what it connects to (see "Systems first, files last"). For L0 to L1, build it on an everyday analogy (shop front / back office / ledger).
+2. **Architecture diagram** (Mermaid `flowchart`, 4 to 9 boxes) of the systems and what they pass to each other, plus one line on how to read it. File names on boxes only at L3+.
+3. **Trace one real flow as a numbered sequence diagram**, then walk through the numbers in text, saying which system acts at each step: "Step 3: the order system asks the member system whether the pass is real (`middleware/auth.js`)". This is the most valuable part; mental models form around concrete paths, not around boxes.
 4. **Data model** as an ER diagram when the app stores data (`scan_project` generates it), with one sentence per table.
 5. **"Where do I change...? / If X breaks, look at..." table**: the 4 to 6 most likely changes or failures mapped to files. Owners need this most, so keep it even for L0 to L1 (short is fine).
 6. **Run, debug, release**: the owner's operating manual, taken from real files (README, package scripts, Makefile/justfile, `scripts/`, CI workflows, Dockerfile, env vars, git tags):
@@ -115,7 +147,7 @@ When you've just made code changes and the user is learning (they asked for lear
 With detail `short`, the learning note is at most 4 lines (what changed, why, one concept, one thing to try), and the fuller note is offered as a menu item.
 
 ### 📘 Learning note
-**What changed:** 1-3 bullets, in terms of behavior, with file paths.
+**What changed:** 1-3 bullets: which system got a new ability or a fix and what people will notice, then where it lives.
 **Why this way:** the reason, and the alternative you didn't pick if it matters.
 **Concept:** one idea worth learning from this change, explained in everyday words first, then with this code.
 **Check it yourself:** a concrete thing they can run, click or read to see it work.
@@ -155,7 +187,7 @@ When a session starts in a project with a journal, glance at `concepts.json`: if
 
 ## Things that make this work well
 
-- **Concrete beats abstract.** "`api/orders.ts:42` checks the token before saving" teaches more than "the API layer handles authorization".
+- **Concrete beats abstract.** "Before an order is saved, the order system asks the member system whether this customer is really logged in" teaches more than "the API layer handles authorization". Concrete means a real action in *their* app, not a line number; add `api/orders.ts:42` for readers at L3+ or when they will open the file.
 - **Let them do a little.** Asking the user to predict, locate or tweak something is where learning actually happens. Offer, don't force; some moments are for shipping.
 - **Don't fake certainty.** If you haven't read a file, say so, or read it. A confident wrong map is worse than no map.
 - **Respect the work.** If the user is in the middle of fixing something urgent, keep learning notes minimal and offer a fuller review afterwards.

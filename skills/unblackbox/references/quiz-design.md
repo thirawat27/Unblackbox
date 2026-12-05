@@ -6,8 +6,9 @@ Goal: reveal what the user really understands about *their* system, then close t
 
 | Type | Tests | Example (on their code) | Good for |
 |---|---|---|---|
-| Explain | recall of purpose | "What is `lib/auth.ts` for?" | L0 to L2 |
-| Locate | navigation | "To change the shipping fee, which file do you edit?" | L1 to L3 |
+| Explain | recall of purpose | "What does the member system do for your customers?" (L0 to L2) / "What is `lib/auth.ts` for?" (L3) | L0 to L3 |
+| Connect | how systems depend on each other | "If the member system broke, which other system would stop working, and why?" | L0 to L2 |
+| Locate | navigation | "To change the shipping fee, which system would you open?" (L1 to L2) / "which file?" (L3) | L1 to L3 |
 | Trace | flow | "Fill in the order: click Checkout → ? → ? → saved to DB" | L1 to L3 |
 | Predict | mental model | "What happens if you delete the line `if (!session) return 401`?" | L2 to L4 |
 | Debug | diagnosis | "A user gets error 500 at checkout. Where do you look first, and why?" | L2 to L4 |
