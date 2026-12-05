@@ -27,7 +27,7 @@ test("exploration and learning tools", async () => {
     return JSON.parse(r.content[0].text);
   };
   try {
-    assert.equal((await client.listTools()).tools.length, 21);
+    assert.equal((await client.listTools()).tools.length, 23);
 
     const routes = await call("find_routes", { path: dir });
     const post = routes.routes.find((r: any) => r.method === "POST" && r.path === "/api/orders");
@@ -87,6 +87,17 @@ test("exploration and learning tools", async () => {
 
     const map = await call("open_learning_map", { path: dir });
     assert.match(readFileSync(map.path, "utf8"), /Middleware/);
+
+    // reply length: short by default, remembered once changed
+    assert.equal((await call("get_learning_profile", { path: dir })).detail, "short");
+    await call("set_preferences", { path: dir, detail: "detailed" });
+    const prof = await call("get_learning_profile", { path: dir });
+    assert.equal(prof.detail, "detailed");
+    assert.equal(prof.detailIsDefault, false);
+
+    const sm = await call("save_system_map", { path: dir, markdown: "# Shop: how it works\n\n## Run, debug, release\n...", summary: "first tour" });
+    assert.match(readFileSync(sm.path, "utf8"), /Run, debug, release/);
+    assert.match(readFileSync(path.join(dir, ".unblackbox", "journal.md"), "utf8"), /system map saved/);
   } finally {
     await client.close();
   }

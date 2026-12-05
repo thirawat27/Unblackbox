@@ -26,6 +26,21 @@ These come from learning science; `references/pedagogy.md` has the details and a
 
 Reply in the language the user writes in. Keep technical terms in English (people will search for them later) and explain each one the first time in plain words, e.g. "middleware (code that runs in between, before the request reaches the real handler)"; if the user writes in Thai, the gloss is in Thai. Use their file names, function names and features in every example. Prefer short paragraphs, tables and small diagrams over walls of text.
 
+## Length: short first, more on request
+
+Long replies don't get read. Every mode answers in layers: the first reply fits on about one screen, ends with a numbered menu of what to open next, and anything longer goes into a file the user can read later. The user picks the next piece by typing its number.
+
+The user's preferred **detail** decides how much goes into the chat:
+| Detail | First reply | When |
+|---|---|---|
+| `short` (default) | about one screen (roughly 25 to 40 lines) + numbered menu; full material saved to a file | unless the user said otherwise |
+| `normal` | the standard structure, tight wording, no file needed | "a bit more", "normal" |
+| `detailed` | everything in the chat | "explain everything", "full detail", "ละเอียด" |
+
+Remember the choice: when the user says "shorter / too long / just the gist / สั้น ๆ / ยาวไป" or "more detail / ละเอียด", switch and store it (MCP `set_preferences`, or a `Detail:` line at the top of `.unblackbox/journal.md`). Read it at the start of a session (`get_learning_profile` returns `detail`). A one-off "explain X fully" doesn't change the stored preference.
+
+Short doesn't mean thin: keep the parts that matter most to an owner (what it is, where to look when something breaks, how to run it), and move the rest behind the menu. Never cut facts just to save space when the user is about to act on them (e.g. a hidden step before a release).
+
 ## First: gauge the comprehension level
 
 Before teaching, figure out roughly where the user is, because the right explanation for someone who can't say what their app does is very different from one for someone who just can't follow the auth flow. Use the scale in `references/comprehension-levels.md` (L0 "can't describe what it does" to L5 "could rebuild it"). Infer the level from how they talk and what they ask; if it's unclear, ask one quick question rather than a questionnaire. If a journal exists (`.unblackbox/`), read it first: it tells you what they already know.
@@ -40,7 +55,18 @@ Pick the mode from the request. Several can be combined in one reply (a tour tha
 
 Read the project before explaining it: entry points, config/manifest files, the main folders, and trace at least one real user action end to end through the actual code. Don't describe what a typical project of this framework *probably* does; describe what *this* one does, with file paths. If the Unblackbox MCP tools are available, call `scan_project` first: it gives the file tree, detected stack, entry points and an import graph quickly.
 
-Produce the map using the structure in `references/system-map.md`. Its core pieces, in order:
+Produce the map using the structure in `references/system-map.md`.
+
+**With detail `short` (the default)**, the chat reply is only:
+- the one-paragraph summary (3 to 5 lines, analogy for L0 to L1),
+- the architecture diagram,
+- a 3-row "if X breaks / to change X, look at..." table,
+- a "run it" line plus the 2 or 3 errors they are most likely to hit,
+- one predict question,
+- a numbered menu, e.g. "① trace one action step by step ② run, debug, release ③ danger zones and problems I noticed ④ data model ⑤ quiz me". Then stop.
+Write the full map (all nine pieces below) to `.unblackbox/SYSTEM_MAP.md` (MCP `save_system_map`) and mention the file in one line. If `.unblackbox/` doesn't exist yet, ask once whether to create it; if the user says no, just serve the menu items from the chat when picked. When the user picks a number, answer that piece in the same short style.
+
+**With detail `normal` or `detailed`**, put the full map in the chat. Its core pieces, in order:
 1. **One-paragraph summary** a non-programmer could follow. For L0 to L1, build it on an everyday analogy (shop front / back office / ledger) mapped to the real folders.
 2. **Architecture diagram** (Mermaid `flowchart`, 4 to 9 boxes) labelled with plain words *and* file names, plus one line on how to read it.
 3. **Trace one real flow as a numbered sequence diagram**, then walk through the numbers in text: "Step 3: `middleware/auth.js:4` checks the token..." This is the most valuable part; mental models form around concrete paths, not around boxes.
@@ -63,6 +89,8 @@ Scale depth to the comprehension level and the project size. For L0 to L1, keep 
 When you've just made code changes and the user is learning (they asked for learn mode, or they're at L0 to L2), end your reply with a short **Learning note**. When the user asks "what did you just change?", produce a fuller one from the diff (`git diff`, or the MCP tool `explain_changes`).
 
 ```markdown
+With detail `short`, the learning note is at most 4 lines (what changed, why, one concept, one thing to try), and the fuller note is offered as a menu item.
+
 ### 📘 Learning note
 **What changed:** 1-3 bullets, in terms of behavior, with file paths.
 **Why this way:** the reason, and the alternative you didn't pick if it matters.
@@ -112,6 +140,15 @@ When a session starts in a project with a journal, glance at `concepts.json`: if
 
 The skill works with plain file reading and `git`. If the Unblackbox MCP server is connected, its tools give faster, more reliable facts; still read the key code yourself before explaining it.
 
+**If its tools aren't available, offer to install it, once.** At the start of the first Unblackbox session in a project, check whether tools like `scan_project` / `get_learning_profile` exist. If not, ask in one line (in the user's language), e.g. "Want me to install the Unblackbox MCP server? It adds 23 tools (project scan, routes, env vars, quizzes with spaced review, a visual learning map). It runs locally; your code never leaves your machine." Then:
+- **Yes** → run the install for the client you are running in, then tell them to start a new session (servers load at startup). Needs Node.js 18+ (`node -v`).
+  - Claude Code: `claude mcp add unblackbox --scope user -- npx -y unblackbox-mcp`
+  - Codex CLI: `codex mcp add unblackbox -- npx -y unblackbox-mcp`
+  - Gemini CLI: `gemini mcp add unblackbox npx -y unblackbox-mcp`
+  - Cursor (`~/.cursor/mcp.json`), Windsurf, Claude Desktop, VS Code and other clients: add `"unblackbox": { "command": "npx", "args": ["-y", "unblackbox-mcp"] }` under `mcpServers` in the client's MCP config (VS Code uses `servers` in `.vscode/mcp.json`). If you can't edit that file yourself, show the snippet and where it goes.
+- **No** → continue without it, record `MCP: declined` in `.unblackbox/journal.md` if the journal exists, and don't ask again.
+Never install without that yes: it changes the user's tool configuration.
+
 | Need | Tool |
 |---|---|
 | What the user already knows | `get_learning_profile` |
@@ -127,6 +164,7 @@ The skill works with plain file reading and `git`. If the Unblackbox MCP server 
 | Plain definition of a term | `explain_term` |
 | What just changed | `explain_changes` |
 | Record learning | `log_learning`, `record_quiz_result`, `record_teachback`, `set_level` |
+| Remember reply length, save the full map | `set_preferences`, `save_system_map` |
 | Keep diagrams, build the visual notebook | `save_visual`, `open_learning_map` |
 | One printable summary | `export_study_guide` |
 

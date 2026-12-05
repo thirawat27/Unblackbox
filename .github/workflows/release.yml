@@ -1,0 +1,48 @@
+name: Release to npm
+
+# Push a tag like v0.2.1 (it must match mcp/package.json "version") to publish.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write   # create the GitHub release
+  id-token: write   # npm Trusted Publishing (OIDC) + provenance, no token stored
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mcp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+          cache: npm
+          cache-dependency-path: mcp/package-lock.json
+      - name: Use an npm that supports Trusted Publishing
+        run: npm install -g npm@latest
+      - name: Tag must match package.json version
+        run: |
+          PKG="v$(node -p "require('./package.json').version")"
+          if [ "$PKG" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $PKG"; exit 1
+          fi
+      - run: npm ci
+      - run: npm test
+      - name: Publish (skipped if this version is already on npm)
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          if npm view "unblackbox-mcp@$VERSION" version >/dev/null 2>&1; then
+            echo "unblackbox-mcp@$VERSION is already published, skipping."
+          else
+            npm publish --provenance --access public
+          fi
+      - name: GitHub release
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --generate-notes --title "$GITHUB_REF_NAME" || echo "release already exists"

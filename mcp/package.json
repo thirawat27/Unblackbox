@@ -9,6 +9,7 @@
   "main": "dist/index.js",
   "files": [
     "dist",
+    "!dist/test",
     "guides",
     "README.md",
     "LICENSE"
@@ -17,7 +18,8 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "test": "npm run build && node --test \"dist/test/*.test.js\"",
-    "prebuild": "node scripts/sync-guides.mjs"
+    "prebuild": "node scripts/sync-guides.mjs",
+    "prepublishOnly": "npm test"
   },
   "engines": {
     "node": ">=18"
@@ -32,11 +34,22 @@
     "typescript": "~5.9"
   },
   "author": "Thirawat Sinlapasomsak",
-  "private": true,
   "repository": {
     "type": "git",
-    "url": "https://github.com/thirawat27/Unblackbox.git",
+    "url": "git+https://github.com/thirawat27/Unblackbox.git",
     "directory": "mcp"
   },
-  "homepage": "https://github.com/thirawat27/Unblackbox"
+  "homepage": "https://github.com/thirawat27/Unblackbox",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "mcp-server",
+    "ai-coding",
+    "learning",
+    "code-comprehension",
+    "codebase-explainer",
+    "vibe-coding",
+    "claude",
+    "education"
+  ]
 }

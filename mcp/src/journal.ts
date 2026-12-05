@@ -18,8 +18,12 @@ export interface Concept {
 export interface ConceptsFile {
   version: 1;
   level?: { value: number; updated: string; note?: string };
+  preferences?: { detail: Detail; updated: string };
   concepts: Record<string, Concept>;
 }
+
+/** How much to say per reply: short = one screen + a menu (default), normal, detailed = everything in chat. */
+export type Detail = "short" | "normal" | "detailed";
 
 const INTERVAL_DAYS = [1, 2, 4, 7, 14, 30];
 
@@ -110,6 +114,25 @@ export async function setLevel(root: string, value: number, note?: string) {
   return data.level;
 }
 
+export async function setPreferences(root: string, detail: Detail) {
+  await ensureRoot(root);
+  const data = await loadConcepts(root);
+  const prev = data.preferences?.detail;
+  data.preferences = { detail, updated: new Date().toISOString() };
+  await saveConcepts(root, data);
+  await appendJournal(root, `preference · detail ${detail}`, `${prev ? `${prev} → ` : ""}${detail}`);
+  return data.preferences;
+}
+
+/** Saves the full system map so the chat reply can stay short. */
+export async function saveSystemMap(root: string, markdown: string, summary?: string) {
+  await ensureRoot(root);
+  const file = path.join(dirOf(root), "SYSTEM_MAP.md");
+  await fs.writeFile(file, markdown.trim() + "\n", "utf8");
+  await appendJournal(root, "system map saved", `${summary ? summary + "\n" : ""}Full map: \`.unblackbox/SYSTEM_MAP.md\``);
+  return { path: file, bytes: Buffer.byteLength(markdown) };
+}
+
 export async function getProfile(root: string, recentEntries = 8) {
   const data = await loadConcepts(root);
   const now = Date.now();
@@ -123,6 +146,8 @@ export async function getProfile(root: string, recentEntries = 8) {
   return {
     hasJournal: list.length > 0 || recent.length > 0,
     level: data.level ?? null,
+    detail: data.preferences?.detail ?? "short",
+    detailIsDefault: !data.preferences,
     conceptCount: list.length,
     averageMastery: list.length ? +(list.reduce((s, c) => s + c.mastery, 0) / list.length).toFixed(2) : null,
     dueForReview: due.map((c) => ({ key: c.key, name: c.name, mastery: c.mastery, files: c.files })),

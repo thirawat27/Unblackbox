@@ -4,7 +4,7 @@ An MCP server that helps people who build software with AI understand the system
 
 Part of [Unblackbox](../README.md). It pairs with the Unblackbox agent skill, but works on its own too.
 
-## Tools (21)
+## Tools (23)
 
 Works with **any programming language**: one language table (70+ file types) drives definitions, imports, entry points, env vars and risks, instead of per-language special cases.
 
@@ -35,6 +35,8 @@ Works with **any programming language**: one language table (70+ file types) dri
 | `record_quiz_result` | Record a quiz answer; adjusts mastery and schedules the next review |
 | `record_teachback` | Record the user's own explanation of a concept with a verdict |
 | `set_level` | Store the comprehension level (L0 to L5) |
+| `set_preferences` | Remember reply length: `short` (one screen + menu, default), `normal`, `detailed` |
+| `save_system_map` | Save the full system map to `.unblackbox/SYSTEM_MAP.md` so the chat reply stays short |
 | `save_visual` | Save a Mermaid diagram into the visual notebook |
 | `open_learning_map` | Rebuild `.unblackbox/learning-map.html` and return its path |
 | `export_study_guide` | Compile everything into `.unblackbox/STUDY_GUIDE.md` |
@@ -53,6 +55,7 @@ Everything is stored in the user's project under `.unblackbox/`:
 ├── concepts.json       concepts, mastery 0-5, review schedule
 ├── visuals.json        saved diagrams
 ├── learning-map.html   visual notebook (open in a browser)
+├── SYSTEM_MAP.md       full system map (the chat shows the short version)
 └── STUDY_GUIDE.md      exported study guide
 ```
 
@@ -60,32 +63,31 @@ Add `.unblackbox/` to `.gitignore` if you don't want it committed.
 
 ## Install
 
-Requires Node.js 18 or later.
-
-```bash
-cd mcp
-npm install
-npm run build
-```
+Requires Node.js 18 or later. Nothing to download: `npx` fetches [`unblackbox-mcp`](https://www.npmjs.com/package/unblackbox-mcp) and runs it locally.
 
 **Claude Code**
 
 ```bash
-claude mcp add unblackbox -- node /path/to/Unblackbox/mcp/dist/index.js
+claude mcp add unblackbox --scope user -- npx -y unblackbox-mcp
 ```
+
+**Codex CLI**: `codex mcp add unblackbox -- npx -y unblackbox-mcp`
 
 **Claude Desktop, Cursor, VS Code, Windsurf and other clients** (`mcpServers` config):
 
 ```json
 {
   "mcpServers": {
-    "unblackbox": {
-      "command": "node",
-      "args": ["/path/to/Unblackbox/mcp/dist/index.js"]
-    }
+    "unblackbox": { "command": "npx", "args": ["-y", "unblackbox-mcp"] }
   }
 }
 ```
+
+**From source**: `cd mcp && npm install && npm run build`, then use `node /path/to/Unblackbox/mcp/dist/index.js` as the command.
+
+## Releasing
+
+Bump `version` in `mcp/package.json`, commit, then push a matching tag (`git tag v0.3.0 && git push origin v0.3.0`). The `Release to npm` workflow runs the tests on CI and publishes with npm Trusted Publishing (no token stored in the repo), then creates a GitHub release.
 
 ## Development
 

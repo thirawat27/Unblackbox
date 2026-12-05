@@ -51,3 +51,8 @@ Entry kinds: `explained`, `quiz`, `note`, `level`.
 - Quiz correct: mastery +1 (max 5). Incorrect: mastery −1 (min 0).
 - `nextReview` after a quiz = lastReviewed + interval by new mastery: 0→1 day, 1→2, 2→4, 3→7, 4→14, 5→30.
 - A concept is **due** when `nextReview` ≤ now.
+
+## Preferences and the full map
+
+- `concepts.json` may hold `"preferences": { "detail": "short" | "normal" | "detailed", "updated": "<ISO date>" }`. Missing means `short`. Without the MCP, put a line `Detail: short` near the top of `journal.md` instead.
+- `SYSTEM_MAP.md` holds the latest full system map, so the chat reply can stay short. Overwrite it when the map is redone.

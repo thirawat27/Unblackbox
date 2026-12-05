@@ -12,6 +12,33 @@ Use this for mode 1. Ground every claim in files you actually read. Include `pat
 
 The Unblackbox MCP helps: `scan_project` (stack, scripts, entry points, import graph), `list_env_vars` (every env var with file:line, which reveals debug switches), `git_history` (tags and release commits), `find_risks`. Still read the key files yourself before explaining them.
 
+## Short first reply (detail `short`, the default)
+
+```markdown
+# 🗺️ <Project>: the short version
+<3-5 line summary with an everyday analogy>
+
+```mermaid
+flowchart LR
+  ...4-7 boxes...
+```
+
+| If... | Look at |
+|---|---|
+| <most likely failure/change 1> | `path` |
+| <2> | `path` |
+| <3> | `path` |
+
+**Run it:** `<command>` · **Common errors:** `<error 1>` → <part>, `<error 2>` → <part>
+
+**Predict:** <one question>
+
+📄 Full map saved to `.unblackbox/SYSTEM_MAP.md`
+**Open next:** ① trace one action ② run / debug / release ③ danger zones ④ data ⑤ quiz me
+```
+
+Everything below is the full map: it goes into `.unblackbox/SYSTEM_MAP.md` for `short`, or into the chat for `normal` / `detailed`.
+
 ## Output structure
 
 ```markdown

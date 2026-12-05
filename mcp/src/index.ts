@@ -6,7 +6,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import { scanProject } from "./scan.js";
 import { collectChanges } from "./git.js";
-import { exportStudyGuide, getProfile, logLearning, recordQuiz, recordTeachback, setLevel } from "./journal.js";
+import { exportStudyGuide, getProfile, logLearning, recordQuiz, recordTeachback, saveSystemMap, setLevel, setPreferences } from "./journal.js";
 import { dependencyGraph, explainDependencies, findRisks, findRoutes, findSymbol, gitHistory, listEnvVars, outlineFile, readingOrder } from "./explore.js";
 import { explainTerm } from "./glossary.js";
 import { getGuide, type Mode } from "./guide.js";
@@ -64,7 +64,7 @@ server.registerTool("explain_changes", {
 
 server.registerTool("get_learning_profile", {
   title: "Get learning profile",
-  description: "Reads the project's learning journal (.unblackbox/): current comprehension level, concepts learned with mastery 0-5, concepts due for review (spaced repetition), weakest concepts, and recent journal entries. Call at the start of a learning session.",
+  description: "Reads the project's learning journal (.unblackbox/): current comprehension level, preferred detail (short/normal/detailed; short is the default), concepts learned with mastery 0-5, concepts due for review (spaced repetition), weakest concepts, and recent journal entries. Call at the start of a learning session.",
   inputSchema: { path: pathArg },
   annotations: { readOnlyHint: true },
 }, async ({ path }) => {
@@ -105,6 +105,22 @@ server.registerTool("set_level", {
   inputSchema: { path: pathArg, level: z.number().int().min(0).max(5), note: z.string().optional() },
 }, async ({ path, level, note }) => {
   try { const r = await setLevel(path, level, note); await buildLearningMap(path); return json(r); } catch (e) { return fail(e); }
+});
+
+server.registerTool("set_preferences", {
+  title: "Set how much detail to give",
+  description: "Remembers how long replies should be for this user and project. 'short' (default): about one screen plus a numbered menu of what to open next, with the full material saved to a file. 'normal': the standard structure, kept tight. 'detailed': everything in the chat. Call when the user says things like 'shorter', 'too long', 'just the gist', 'more detail', 'explain everything'.",
+  inputSchema: { path: pathArg, detail: z.enum(["short", "normal", "detailed"]) },
+}, async ({ path, detail }) => {
+  try { return json(await setPreferences(path, detail)); } catch (e) { return fail(e); }
+});
+
+server.registerTool("save_system_map", {
+  title: "Save the full system map",
+  description: "Writes the complete system map (Markdown with Mermaid diagrams: summary, architecture, traced flow, data, where-to-change, run/debug/release, concepts, danger zones) to .unblackbox/SYSTEM_MAP.md, so the chat reply can stay short and the user can read the rest when they want. Creates .unblackbox/ if missing.",
+  inputSchema: { path: pathArg, markdown: z.string().min(1), summary: z.string().optional().describe("One line for the journal") },
+}, async ({ path, markdown, summary }) => {
+  try { return json(await saveSystemMap(path, markdown, summary)); } catch (e) { return fail(e); }
 });
 
 server.registerTool("save_visual", {

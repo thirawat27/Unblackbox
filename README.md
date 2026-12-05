@@ -9,16 +9,17 @@ Unblackbox puts the learning back, in small doses, without slowing you down. It 
 | Part | Folder | Works with |
 |---|---|---|
 | **Agent skill** | [`skills/unblackbox`](skills/unblackbox/SKILL.md) | Claude Code, Codex, Cursor, OpenCode and other agents that support skills |
-| **MCP server** (21 tools) | [`mcp/`](mcp/README.md) | Any MCP client: Claude Desktop, Claude Code, Cursor, VS Code, Windsurf... |
+| **MCP server** (23 tools) | [`mcp/`](mcp/README.md) | Any MCP client: Claude Desktop, Claude Code, Cursor, VS Code, Windsurf... |
 
 Use either one alone, or both together for the best results.
 
 ## What it does
 
-1. **System map.** A plain-language tour of *your* project: an analogy, an architecture diagram, one real user action traced step by step through the actual files, the data model, "where do I change X / where do I look when Y breaks", and the danger zones.
+1. **System map.** A plain-language tour of *your* project: an analogy, an architecture diagram, one real user action traced step by step through the actual files, the data model, "where do I change X / where do I look when Y breaks", how to run, debug and release it, and the danger zones.
 2. **Explain-as-you-go.** After the AI changes code, a short *Learning note*: what changed, why, one concept worth learning, how to check it yourself, and a small change to try.
 3. **Quizzes.** 3 to 5 questions about your own code (explain, locate, trace, predict, debug, trade-off) with confidence ratings, which catch the "I thought I understood it" illusion.
-4. **Learning journal.** `.unblackbox/` in your project remembers what you learned, schedules reviews (spaced repetition) and builds a visual notebook, `learning-map.html`, with all your diagrams and concepts.
+4. **Short by default.** Each answer fits on about one screen and ends with a numbered menu of what to open next; the full map is saved to `.unblackbox/SYSTEM_MAP.md`. Say "more detail" or "shorter" and it remembers.
+5. **Learning journal.** `.unblackbox/` in your project remembers what you learned, schedules reviews (spaced repetition) and builds a visual notebook, `learning-map.html`, with all your diagrams and concepts.
 
 ### Comprehension levels
 
@@ -50,18 +51,19 @@ npx skills add thirawat27/Unblackbox --skill unblackbox -a claude-code
 
 ### MCP server
 
-```bash
-git clone https://github.com/thirawat27/Unblackbox.git
-cd Unblackbox/mcp
-npm install
-npm run build
-```
-
-Then register it, for example with Claude Code:
+No download or build needed; it runs locally through `npx` (Node.js 18+), so your code never leaves your machine.
 
 ```bash
-claude mcp add unblackbox -- node /path/to/Unblackbox/mcp/dist/index.js
+claude mcp add unblackbox --scope user -- npx -y unblackbox-mcp
 ```
+
+Other clients (Cursor, Claude Desktop, Windsurf, VS Code...) add this to their MCP config:
+
+```json
+{ "mcpServers": { "unblackbox": { "command": "npx", "args": ["-y", "unblackbox-mcp"] } } }
+```
+
+With the skill installed you can skip this step: the first time you use it, the agent offers to install the MCP server for you.
 
 See [mcp/README.md](mcp/README.md) for other clients and the full tool list.
 
