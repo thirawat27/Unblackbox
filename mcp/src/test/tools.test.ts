@@ -27,7 +27,7 @@ test("exploration and learning tools", async () => {
     return JSON.parse(r.content[0].text);
   };
   try {
-    assert.equal((await client.listTools()).tools.length, 23);
+    assert.equal((await client.listTools()).tools.length, 24);
 
     const routes = await call("find_routes", { path: dir });
     const post = routes.routes.find((r: any) => r.method === "POST" && r.path === "/api/orders");
@@ -94,6 +94,25 @@ test("exploration and learning tools", async () => {
     const prof = await call("get_learning_profile", { path: dir });
     assert.equal(prof.detail, "detailed");
     assert.equal(prof.detailIsDefault, false);
+
+    // learning goal + path: a step completes only when its check passes at that depth
+    await call("set_preferences", { path: dir, goal: "programmer" });
+    const lp = await call("save_learning_path", { path: dir, goal: "write the backend myself", target: "L4", steps: [
+      { concept: "Middleware", stage: "how", title: "Trace how requireAuth lets a request through", files: ["src/middleware/auth.js"], check: "What does requireAuth do when the header is missing?" },
+      { concept: "Password hashing", stage: "why", title: "Explain why passwords are hashed, not encrypted" },
+    ] });
+    assert.equal(lp.pathTotal, 2);
+    assert.equal(lp.pathDone, 0, "earlier teach-back had no stage, so nothing counts yet");
+    assert.match(readFileSync(lp.path, "utf8"), /Trace how requireAuth/);
+    const q = await call("record_quiz_result", { path: dir, concept: "Middleware", correct: true, stage: "why" });
+    assert.equal(q.concept.depth, "why");
+    assert.equal(q.pathDone, 1, "passing deeper than the step's stage completes it");
+    const p2 = await call("get_learning_profile", { path: dir });
+    assert.equal(p2.goal, "programmer");
+    assert.equal(p2.detail, "detailed", "setting the goal keeps the stored detail");
+    assert.equal(p2.path.nextStep.concept, "Password hashing");
+    assert.match(readFileSync(path.join(dir, ".unblackbox", "learning-map.html"), "utf8"), /Learning path/);
+    assert.match((await client.getPrompt({ name: "learn", arguments: { path: dir } }) as any).messages[0].content.text, /depth ladder|what → how → why/);
 
     const sm = await call("save_system_map", { path: dir, markdown: "# Shop: how it works\n\n## Run, debug, release\n...", summary: "first tour" });
     assert.match(readFileSync(sm.path, "utf8"), /Run, debug, release/);

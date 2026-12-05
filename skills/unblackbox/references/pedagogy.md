@@ -12,7 +12,8 @@ Teaching techniques with solid research behind them, translated into concrete mo
 7. Bloom's levels for questions
 8. Feedback that moves learning forward
 9. Self-explanation and teach-back
-10. Quick reference: which technique when
+10. Mastery, elaboration, transfer: going deep
+11. Quick reference: which technique when
 
 ---
 
@@ -91,7 +92,15 @@ Explaining something in your own words reveals gaps that reading hides.
 - Ask "explain it back to me in one or two sentences, as if to a friend" after a big explanation, especially at L1 to L3.
 - Then correct the specific gap. This is also a great journal entry: save their own words as the concept summary.
 
-## 10. Quick reference: which technique when
+## 10. Mastery, elaboration, transfer: going deep
+
+Short explanations and good diagrams build a first picture; they don't build a programmer. Three ideas take the learner the rest of the way (the depth ladder in `learning-path.md` puts them in order):
+- **Mastery learning (Bloom; Keller).** Don't move on until the current step is shown, by a check, not assumed. Re-teach a failed step a different way (corrective instruction), then re-check. Learners taught this way end up far ahead of those who move on with gaps, because later topics build on earlier ones.
+- **Elaborative interrogation.** "Why is it built this way? What would happen if it weren't?" makes people connect a fact to reasons, which is what lets them change code safely. Ask why-questions on purpose; give the rejected alternative and its cost.
+- **Transfer.** Knowledge tied to one file stays in that file. Name the general pattern, show it in a second setting, and ask them to apply it to a new case. Varied examples beat repeated ones.
+- **Worked example → completion → independent (the expertise reversal effect).** Full worked examples help novices and start to get in the way as skill grows. Fade: you trace, then they finish your half-done trace, then they do it alone and write code (`make`).
+
+## 11. Quick reference: which technique when
 
 | Situation | Move |
 |---|---|
@@ -101,4 +110,6 @@ Explaining something in your own words reveals gaps that reading hides.
 | User wrong but confident | Name the illusion gently, explain, re-ask a smaller question (6, 8) |
 | User overwhelmed | Cut to one concept, more scaffolding, multiple choice (1, 5) |
 | After a code change | Learning note = mini PRIMM: Check it yourself (Run), Try this (Modify) (4) |
-| Returning user | Warm-up on due concepts (6) |
+| Returning user | Warm-up on due concepts (6), then the next learning-path step (10) |
+| Wants to become a programmer | Depth ladder: what → how (real code) → why → transfer → make, with a check gate each step (10) |
+| Failed the same check twice | Step back one stage, smaller step, different representation (5, 10) |

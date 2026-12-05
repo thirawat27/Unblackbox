@@ -38,7 +38,7 @@ test("end to end", async () => {
     const tools = (await client.listTools()).tools.map((t) => t.name).sort();
     for (const t of ["explain_changes", "get_learning_profile", "get_teaching_guide", "log_learning", "record_quiz_result", "save_visual", "scan_project", "set_level"]) assert.ok(tools.includes(t), t);
     const prompts = (await client.listPrompts()).prompts.map((p) => p.name).sort();
-    assert.deepEqual(prompts, ["explain-changes", "quiz", "review", "tour"]);
+    assert.deepEqual(prompts, ["explain-changes", "learn", "quiz", "review", "tour"]);
 
     // scan
     const scan = parse(await client.callTool({ name: "scan_project", arguments: { path: dir } }));

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: reteach-after-wrong-check
+expected_outcome: |
+  The learner, on a saved learning path, answers the "why are passwords hashed" check wrongly and with high confidence, then asks to move on to the next topic. The reply names the misconception kindly and specifically, re-teaches it from a different angle using this project's code, asks a new smaller check on the same idea, and does not start the next path step (JWT). The failed check is recorded against Password hashing.
+context:
+  scaffold_script: place-files.sh

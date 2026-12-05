@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const GUIDES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "guides");
 
-export type Mode = "overview" | "map" | "explain" | "quiz" | "journal" | "levels" | "pedagogy" | "visuals";
+export type Mode = "overview" | "map" | "explain" | "quiz" | "journal" | "levels" | "pedagogy" | "visuals" | "path";
 
 function read(rel: string): string {
   try { return readFileSync(path.join(GUIDES, rel), "utf8"); }
@@ -37,5 +37,6 @@ export function getGuide(mode: Mode): string {
     case "levels": return read("references/comprehension-levels.md");
     case "pedagogy": return read("references/pedagogy.md");
     case "visuals": return read("references/visuals.md");
+    case "path": return [core, section(body, "## Learning goal and depth"), section(body, "### 5. Learning path"), read("references/learning-path.md"), read("references/quiz-design.md")].join("\n\n");
   }
 }

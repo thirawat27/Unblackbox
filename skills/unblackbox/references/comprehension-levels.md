@@ -24,3 +24,7 @@ Use it to (1) choose how deep to explain, (2) tell the user honestly how big the
 Short, specific, no judgment, and tied to a consequence they care about:
 
 > You're around L1: you know the parts exist, but can't yet follow the data from one to the next. The cost: when there's a bug you can only tell the AI "it's broken", so it has to guess. Goal for this session: reach L2 by following what happens when you click "Place order".
+
+## Levels and depth
+
+The level is about the whole project; the depth ladder (`what` → `how` → `why` → `transfer` → `make`, see `learning-path.md`) is about one concept. They move together: someone at L2 has most core concepts at `what` and the main flow at `how`; L3 needs `how` on most of them; L4 needs `why` on the danger zones and some `make`; L5 needs `transfer` and `make` across the core. When a level estimate and the concepts' depths disagree, trust the depths: they come from passed checks.

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: programmer-learns-login-in-depth
+expected_outcome: |
+  The learner says they want to become a real programmer, not just prompt an AI. The Thai reply goes below "what it does": it shows the real login code (bcrypt.compareSync, jwt.sign, requireAuth with jwt.verify) annotated, traces it step by step, gives at least one "why it is built this way" with the alternative, still glosses terms in plain Thai, and ends with exactly one check question about the mechanism, then waits without giving the answer or moving to another topic. The goal is stored as programmer.
+context:
+  scaffold_script: place-files.sh

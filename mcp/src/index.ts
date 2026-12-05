@@ -6,7 +6,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import { scanProject } from "./scan.js";
 import { collectChanges } from "./git.js";
-import { exportStudyGuide, getProfile, logLearning, recordQuiz, recordTeachback, saveSystemMap, setLevel, setPreferences } from "./journal.js";
+import { exportStudyGuide, getProfile, logLearning, recordQuiz, recordTeachback, saveLearningPath, saveSystemMap, setLevel, setPreferences, STAGES } from "./journal.js";
 import { dependencyGraph, explainDependencies, findRisks, findRoutes, findSymbol, gitHistory, listEnvVars, outlineFile, readingOrder } from "./explore.js";
 import { explainTerm } from "./glossary.js";
 import { getGuide, type Mode } from "./guide.js";
@@ -26,18 +26,24 @@ const server = new McpServer(
       "scan_project / explain_changes for facts, then read the key files yourself and teach with their real code. " +
       "Drill down with find_routes, outline_file, find_symbol, dependency_graph, list_env_vars, explain_dependencies, find_risks, git_history and reading_order; " +
       "define jargon with explain_term; save diagrams with save_visual. " +
-      "Log what you taught with log_learning and quiz outcomes with record_quiz_result. Reply in the user's language.",
+      "Log what you taught with log_learning and quiz outcomes with record_quiz_result. " +
+      "To teach in depth: each concept climbs a ladder (what → how → why → transfer → make); end each step with one check question, wait for the answer, " +
+      "record it with record_quiz_result and its stage, and move on only when it passes. Build a learning path from the project with save_learning_path; " +
+      "get_learning_profile returns its next step. Reply in the user's language.",
   },
 );
 
 const pathArg = z.string().describe("Absolute path to the project root");
+const stageArg = z.enum(STAGES).optional().describe("Depth-ladder stage this check tested: what, how (mechanism in the real code), why (design and trade-offs), transfer (the general principle on a new case), make (they wrote or fixed code). A pass raises the concept's depth.");
 const json = (data: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] });
 const fail = (e: unknown) => ({ content: [{ type: "text" as const, text: `Error: ${e instanceof Error ? e.message : String(e)}` }], isError: true });
+const ro = { readOnlyHint: true } as const;
+const wrap = <T,>(fn: () => Promise<T>) => fn().then(json, fail);
 
 server.registerTool("get_teaching_guide", {
   title: "Get teaching guide",
   description: "Returns Unblackbox's teaching method for a mode: 'map' (explain a system), 'explain' (explain code changes), 'quiz', 'journal', 'levels' (comprehension scale L0-L5), 'pedagogy' (learning-science principles), 'visuals' (which diagram for which idea), or 'overview' (everything). Read it before teaching so explanations follow the method.",
-  inputSchema: { mode: z.enum(["overview", "map", "explain", "quiz", "journal", "levels", "pedagogy", "visuals"]) },
+  inputSchema: { mode: z.enum(["overview", "map", "explain", "quiz", "journal", "levels", "pedagogy", "visuals", "path"]) },
   annotations: { readOnlyHint: true },
 }, async ({ mode }) => ({ content: [{ type: "text", text: getGuide(mode as Mode) }] }));
 
@@ -91,13 +97,14 @@ server.registerTool("log_learning", {
 
 server.registerTool("record_quiz_result", {
   title: "Record quiz result",
-  description: "Records whether the user answered a quiz question about a concept correctly. Adjusts mastery (+1 / -1, range 0-5) and schedules the next review (1, 2, 4, 7, 14, 30 days by mastery). Call once per question after grading.",
+  description: "Records whether the user answered a quiz or check question about a concept correctly. Adjusts mastery (+1 / -1, range 0-5) and schedules the next review (1, 2, 4, 7, 14, 30 days by mastery). With stage, a correct answer also raises how deep the learner has gone on this concept and advances the learning path. Call once per question after grading.",
   inputSchema: {
     path: pathArg,
     concept: z.string().min(1),
     correct: z.boolean(),
     question: z.string().optional(),
     note: z.string().optional().describe("What they got right or missed"),
+    stage: stageArg,
   },
 }, async (args) => {
   try { const r = await recordQuiz(args.path, args); await buildLearningMap(args.path); return json(r); } catch (e) { return fail(e); }
@@ -112,12 +119,30 @@ server.registerTool("set_level", {
 });
 
 server.registerTool("set_preferences", {
-  title: "Set how much detail to give",
-  description: "Remembers how long replies should be for this user and project. 'short' (default): one main idea, about a minute to read, plus a numbered menu of what to open next, with the full material saved to a file. 'normal': the standard structure, kept tight. 'detailed': everything in the chat. Call when the user says things like 'shorter', 'too long', 'just the gist', 'more detail', 'explain everything'.",
-  inputSchema: { path: pathArg, detail: z.enum(["short", "normal", "detailed"]) },
-}, async ({ path, detail }) => {
-  try { return json(await setPreferences(path, detail)); } catch (e) { return fail(e); }
+  title: "Set reply length and learning goal",
+  description: "Remembers, for this user and project, how long replies should be and what they are learning for. detail: 'short' (default): one main idea, about a minute to read, plus a numbered menu of what to open next, with the full material saved to a file. 'normal': the standard structure, kept tight. 'detailed': everything in the chat. Call when the user says things like 'shorter', 'too long', 'just the gist', 'more detail', 'explain everything'. goal: 'owner' (run and steer the app, change it through an AI) or 'programmer' (understand the code deeply and write it: go down the depth ladder, show real code, check before moving on). Give either or both.",
+  inputSchema: { path: pathArg, detail: z.enum(["short", "normal", "detailed"]).optional(), goal: z.enum(["owner", "programmer"]).optional() },
+}, async ({ path, detail, goal }) => {
+  try { return json(await setPreferences(path, { detail, goal })); } catch (e) { return fail(e); }
 });
+
+server.registerTool("save_learning_path", {
+  title: "Save a learning path",
+  description: "Saves an ordered learning path built from THIS project's code into .unblackbox/concepts.json and a readable .unblackbox/LEARNING_PATH.md. Each step teaches one concept to one depth stage (what → how → why → transfer → make) and names the check that proves it. A step completes automatically when record_quiz_result or record_teachback passes that concept at that stage or deeper. get_learning_profile returns the next step. Saving again replaces the path; progress is kept because it lives on the concepts.",
+  inputSchema: {
+    path: pathArg,
+    goal: z.string().min(1).describe("What the learner wants, in their words, e.g. 'write and debug the shop's backend myself'"),
+    target: z.string().optional().describe("Where the path ends, e.g. 'L4: maintains it alone'"),
+    steps: z.array(z.object({
+      concept: z.string().min(1).describe("Concept name, the same one used with log_learning / record_quiz_result"),
+      stage: z.enum(STAGES),
+      title: z.string().min(1).describe("What the learner will be able to do after this step"),
+      why: z.string().optional().describe("Why this step comes here / why it matters for the goal"),
+      files: z.array(z.string()).optional(),
+      check: z.string().optional().describe("The question or task that proves the step"),
+    })).min(1).max(40),
+  },
+}, async (args) => wrap(async () => { const r = await saveLearningPath(args.path, args); await buildLearningMap(args.path); return r; }));
 
 server.registerTool("save_system_map", {
   title: "Save the full system map",
@@ -143,8 +168,6 @@ server.registerTool("save_visual", {
 });
 
 // ---------------------------------------------------------------- exploration tools
-const ro = { readOnlyHint: true } as const;
-const wrap = <T,>(fn: () => Promise<T>) => fn().then(json, fail);
 
 server.registerTool("find_routes", {
   title: "List API routes / endpoints",
@@ -212,7 +235,7 @@ server.registerTool("record_teachback", {
   description: "After asking the user to explain a concept in their own words, record their explanation and your verdict (solid / partial / misconception). Solid answers become the concept summary in their own words and raise mastery; misconceptions lower it and schedule a review tomorrow.",
   inputSchema: {
     path: pathArg, concept: z.string().min(1), explanation: z.string().min(1).describe("The user's own words"),
-    verdict: z.enum(["solid", "partial", "misconception"]), feedback: z.string().optional(),
+    verdict: z.enum(["solid", "partial", "misconception"]), feedback: z.string().optional(), stage: stageArg,
   },
 }, async (args) => wrap(async () => { const r = await recordTeachback(args.path, args); await buildLearningMap(args.path); return r; }));
 
@@ -260,5 +283,12 @@ server.registerPrompt("review", {
   argsSchema: { path: z.string().describe("Project root") },
 }, ({ path }) => promptText("journal",
   `Summarise what I've learned about ${path} from get_learning_profile: level, strong and weak concepts, what's due for review, and the single best next step. Offer a 1-question warm-up on a due concept.`));
+
+server.registerPrompt("learn", {
+  title: "Learn this codebase in depth",
+  description: "Follow (or build) a learning path through the project: one step deeper at a time, with a check before moving on",
+  argsSchema: { path: z.string().describe("Project root"), goal: z.string().optional().describe("What you want to be able to do") },
+}, ({ path, goal }) => promptText("path",
+  `Teach me the project at ${path} in depth${goal ? `; my goal: ${goal}` : ""}. Start with get_learning_profile. If there is no learning path yet, build one from the real code and save it with save_learning_path, then show it briefly. Then teach the next step only, end with its check question, and wait for my answer.`));
 
 await server.connect(new StdioServerTransport());

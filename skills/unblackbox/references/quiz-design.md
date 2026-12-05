@@ -53,3 +53,7 @@ End with:
 ## Picking topics
 
 Prefer, in order: concepts due for review in the journal; what was just built or changed; danger zones; the flow they use most. Avoid trivia (exact variable names, line counts).
+
+## Checks on a learning path
+
+A check is a one-question quiz at the end of a teaching step, at that step's stage (`what`, `how`, `why`, `transfer`, `make`); `learning-path.md` has a ready check for each stage. Ask it, wait, grade it like a quiz question, and record it with `record_quiz_result` including `stage`. Don't move to the next step until it passes: re-teach from a different angle and ask a new, smaller check.

@@ -4,7 +4,7 @@ An MCP server that helps people who build software with AI understand the system
 
 Part of [Unblackbox](../README.md). It pairs with the Unblackbox agent skill, but works on its own too.
 
-## Tools (23)
+## Tools (24)
 
 Works with **any programming language**: one language table (70+ file types) drives definitions, imports, entry points, env vars and risks, instead of per-language special cases.
 
@@ -29,13 +29,14 @@ Works with **any programming language**: one language table (70+ file types) dri
 
 | Tool | What it does |
 |---|---|
-| `get_teaching_guide` | The teaching method: `map`, `explain`, `quiz`, `journal`, `levels`, `pedagogy`, `visuals`, `overview` |
+| `get_teaching_guide` | The teaching method: `map`, `explain`, `quiz`, `journal`, `levels`, `pedagogy`, `visuals`, `path`, `overview` |
 | `get_learning_profile` | Level, concepts and mastery, what's due for review, recent journal |
 | `log_learning` | Record a concept that was explained |
 | `record_quiz_result` | Record a quiz answer; adjusts mastery and schedules the next review |
 | `record_teachback` | Record the user's own explanation of a concept with a verdict |
 | `set_level` | Store the comprehension level (L0 to L5) |
-| `set_preferences` | Remember reply length: `short` (one screen + menu, default), `normal`, `detailed` |
+| `set_preferences` | Remember reply length (`short` one screen + menu, default; `normal`; `detailed`) and learning goal (`owner` or `programmer`) |
+| `save_learning_path` | Save an ordered learning path built from the project; steps complete when a check at their depth stage passes |
 | `save_system_map` | Save the full system map to `.unblackbox/SYSTEM_MAP.md` so the chat reply stays short |
 | `save_visual` | Save a Mermaid diagram into the visual notebook |
 | `open_learning_map` | Rebuild `.unblackbox/learning-map.html` and return its path |
@@ -43,7 +44,7 @@ Works with **any programming language**: one language table (70+ file types) dri
 
 ### Prompts
 
-`tour`, `explain-changes`, `quiz`, `review` appear as slash commands in clients that support MCP prompts.
+`tour`, `explain-changes`, `quiz`, `review`, `learn` appear as slash commands in clients that support MCP prompts.
 
 ## Data
 

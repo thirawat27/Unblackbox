@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { conceptKey, getProfile, loadConcepts, logLearning, recordQuiz, recordTeachback, setLevel } from "../journal.js";
+import { conceptKey, getProfile, loadConcepts, logLearning, recordQuiz, recordTeachback, saveLearningPath, setLevel, setPreferences } from "../journal.js";
 import { readPackages } from "../manifests.js";
 import { erMermaid, parsePrisma, parsePythonModels, parseSql } from "../datamodel.js";
 import { projectRelative, safeProjectFile } from "../paths.js";
@@ -163,4 +163,26 @@ test("journal: Thai keys written by older versions are re-keyed", async () => {
   const q = await recordQuiz(dir, { concept: "การยืนยันตัวตน", correct: true });
   assert.equal(q.concept.mastery, 3, "the old record is found, not duplicated");
   assert.deepEqual(Object.keys((await loadConcepts(dir)).concepts), ["การยืนยันตัวตน"]);
+});
+
+test("journal: depth only goes up, and only on a pass", async () => {
+  const dir = tmp("depth");
+  await saveLearningPath(dir, { goal: "g", steps: [
+    { concept: "JWT", stage: "what", title: "say what a token is" },
+    { concept: "JWT", stage: "how", title: "trace signing and checking" },
+    { concept: "JWT", stage: "transfer", title: "apply to an API key" },
+  ] });
+  let r = await recordQuiz(dir, { concept: "JWT", correct: false, stage: "how" });
+  assert.equal(r.concept.depth, undefined, "a failed check does not raise depth");
+  assert.equal(r.nextStep?.n, 1);
+  r = await recordQuiz(dir, { concept: "JWT", correct: true, stage: "how" });
+  assert.equal(r.pathDone, 2);
+  r = await recordQuiz(dir, { concept: "JWT", correct: true, stage: "what" });
+  assert.equal(r.concept.depth, "how", "an easier pass never lowers depth");
+  const tb = await recordTeachback(dir, { concept: "JWT", explanation: "like an API key", verdict: "partial", stage: "transfer" });
+  assert.equal(tb.concept.depth, "how", "partial teach-back does not count");
+  assert.equal((await recordTeachback(dir, { concept: "JWT", explanation: "x", verdict: "solid", stage: "transfer" })).pathDone, 3);
+  assert.equal((await getProfile(dir)).path?.nextStep, null);
+  await assert.rejects(saveLearningPath(dir, { goal: "g", steps: [] }), /at least one step/);
+  await assert.rejects(setPreferences(dir, {}), /detail, goal/);
 });

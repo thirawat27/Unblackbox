@@ -13,12 +13,30 @@ export interface Concept {
   nextReview: string;
   correct: number;
   incorrect: number;
+  /** Deepest stage of the depth ladder the learner has shown (by passing a check), if any. */
+  depth?: Stage;
 }
+
+/**
+ * Depth ladder: how far down one concept the learner has gone.
+ * what = what it does here · how = how it works, in the real code · why = why it is built this way, trade-offs ·
+ * transfer = the general principle, applied to a new case · make = they wrote or fixed it themselves.
+ */
+export const STAGES = ["what", "how", "why", "transfer", "make"] as const;
+export type Stage = typeof STAGES[number];
+const rank = (s?: Stage) => (s ? STAGES.indexOf(s) : -1);
+
+/** Owner: wants to run and steer the app. Programmer: wants to understand code deeply and write it. */
+export type Goal = "owner" | "programmer";
+
+export interface PathStep { concept: string; stage: Stage; title: string; why?: string; files?: string[]; check?: string }
+export interface LearningPath { goal: string; target?: string; updated: string; steps: PathStep[] }
 
 export interface ConceptsFile {
   version: 1;
   level?: { value: number; updated: string; note?: string };
-  preferences?: { detail: Detail; updated: string };
+  preferences?: { detail?: Detail; goal?: Goal; updated: string };
+  path?: LearningPath;
   concepts: Record<string, Concept>;
 }
 
@@ -99,7 +117,7 @@ export async function logLearning(root: string, input: { concept: string; summar
   return { key, concept: data.concepts[key], isNew: !prev };
 }
 
-export async function recordQuiz(root: string, input: { concept: string; correct: boolean; question?: string; note?: string }) {
+export async function recordQuiz(root: string, input: { concept: string; correct: boolean; question?: string; note?: string; stage?: Stage }) {
   await ensureRoot(root);
   const data = await loadConcepts(root);
   const key = conceptKey(input.concept);
@@ -111,11 +129,12 @@ export async function recordQuiz(root: string, input: { concept: string; correct
   if (input.correct) c.correct++; else c.incorrect++;
   c.lastReviewed = now;
   c.nextReview = addDays(now, input.correct ? INTERVAL_DAYS[c.mastery] : 1);
+  if (input.correct && rank(input.stage) > rank(c.depth)) c.depth = input.stage;
   data.concepts[key] = c;
   await saveConcepts(root, data);
   const body = [input.question && `Q: ${input.question}`, input.note].filter(Boolean).join("\n") || (input.correct ? "correct" : "needs review");
-  await appendJournal(root, `quiz · ${c.name} ${input.correct ? "✅" : "❌"}`, body);
-  return { key, concept: c };
+  await appendJournal(root, `quiz · ${c.name}${input.stage ? ` (${input.stage})` : ""} ${input.correct ? "✅" : "❌"}`, body);
+  return { key, concept: c, ...pathProgress(data) };
 }
 
 export async function setLevel(root: string, value: number, note?: string) {
@@ -128,14 +147,51 @@ export async function setLevel(root: string, value: number, note?: string) {
   return data.level;
 }
 
-export async function setPreferences(root: string, detail: Detail) {
+export async function setPreferences(root: string, input: { detail?: Detail; goal?: Goal }) {
+  if (!input.detail && !input.goal) throw new Error("Give detail, goal or both.");
   await ensureRoot(root);
   const data = await loadConcepts(root);
-  const prev = data.preferences?.detail;
-  data.preferences = { detail, updated: new Date().toISOString() };
+  const prev: Partial<NonNullable<ConceptsFile["preferences"]>> = data.preferences ?? {};
+  data.preferences = { ...prev, ...(input.detail && { detail: input.detail }), ...(input.goal && { goal: input.goal }), updated: new Date().toISOString() };
   await saveConcepts(root, data);
-  await appendJournal(root, `preference · detail ${detail}`, `${prev ? `${prev} → ` : ""}${detail}`);
+  const changes = [
+    input.detail && `detail ${prev.detail ? `${prev.detail} → ` : ""}${input.detail}`,
+    input.goal && `goal ${prev.goal ? `${prev.goal} → ` : ""}${input.goal}`,
+  ].filter(Boolean).join(", ");
+  await appendJournal(root, `preference · ${changes}`, changes);
   return data.preferences;
+}
+
+/** Progress along the saved learning path: a step is done once its concept reached the step's stage. */
+function pathProgress(data: ConceptsFile) {
+  const steps = (data.path?.steps ?? []).map((st, i) => {
+    const depth = data.concepts[conceptKey(st.concept)]?.depth;
+    return { n: i + 1, ...st, done: rank(depth) >= rank(st.stage), reached: depth ?? null };
+  });
+  const next = steps.find((st) => !st.done) ?? null;
+  return { pathDone: steps.filter((st) => st.done).length, pathTotal: steps.length, nextStep: next, steps };
+}
+
+/** Saves an ordered learning path built from this project, plus a readable LEARNING_PATH.md. */
+export async function saveLearningPath(root: string, input: { goal: string; target?: string; steps: PathStep[] }) {
+  if (!input.steps.length) throw new Error("A learning path needs at least one step.");
+  await ensureRoot(root);
+  const data = await loadConcepts(root);
+  data.path = { goal: input.goal, target: input.target, updated: new Date().toISOString(), steps: input.steps };
+  await saveConcepts(root, data);
+  const prog = pathProgress(data);
+  const md = [
+    `# Learning path`, "", `**Goal:** ${input.goal}`, ...(input.target ? [`**Target:** ${input.target}`] : []), "",
+    "Each step goes one level deeper on one idea: what → how → why → transfer → make. A step is done when you pass its check, not when you have read it.", "",
+    ...prog.steps.map((st) => `${st.done ? "- [x]" : "- [ ]"} **${st.n}. ${st.title}** · ${st.concept} (${st.stage})${st.why ? ` — ${st.why}` : ""}${st.files?.length ? `  
+  Files: ${st.files.map((f) => "`" + f + "`").join(", ")}` : ""}${st.check ? `  
+  Check: ${st.check}` : ""}`),
+    "",
+  ].join("\n");
+  const file = path.join(dirOf(root), "LEARNING_PATH.md");
+  await fs.writeFile(file, md, "utf8");
+  await appendJournal(root, `path · ${input.steps.length} steps`, `${input.goal}${input.target ? ` → ${input.target}` : ""}`);
+  return { path: file, ...prog };
 }
 
 /** Saves the full system map so the chat reply can stay short. */
@@ -161,12 +217,14 @@ export async function getProfile(root: string, recentEntries = 8) {
     hasJournal: list.length > 0 || recent.length > 0,
     level: data.level ?? null,
     detail: data.preferences?.detail ?? "short",
-    detailIsDefault: !data.preferences,
+    detailIsDefault: !data.preferences?.detail,
+    goal: data.preferences?.goal ?? null,
+    path: data.path ? { goal: data.path.goal, target: data.path.target ?? null, ...pathProgress(data) } : null,
     conceptCount: list.length,
     averageMastery: list.length ? +(list.reduce((s, c) => s + c.mastery, 0) / list.length).toFixed(2) : null,
     dueForReview: due.map((c) => ({ key: c.key, name: c.name, mastery: c.mastery, files: c.files })),
     weakest: [...list].sort((a, b) => a.mastery - b.mastery).slice(0, 5).map((c) => ({ key: c.key, name: c.name, mastery: c.mastery })),
-    concepts: list.map((c) => ({ key: c.key, name: c.name, mastery: c.mastery, summary: c.summary, files: c.files, nextReview: c.nextReview })),
+    concepts: list.map((c) => ({ key: c.key, name: c.name, mastery: c.mastery, depth: c.depth ?? null, summary: c.summary, files: c.files, nextReview: c.nextReview })),
     recentJournal: recent,
   };
 }
@@ -176,7 +234,7 @@ export async function getProfile(root: string, recentEntries = 8) {
  * Their own words become the concept summary (more memorable than ours); the verdict
  * from the assistant adjusts mastery like a quiz answer.
  */
-export async function recordTeachback(root: string, input: { concept: string; explanation: string; verdict: "solid" | "partial" | "misconception"; feedback?: string }) {
+export async function recordTeachback(root: string, input: { concept: string; explanation: string; verdict: "solid" | "partial" | "misconception"; feedback?: string; stage?: Stage }) {
   await ensureRoot(root);
   const data = await loadConcepts(root);
   const key = conceptKey(input.concept);
@@ -188,11 +246,12 @@ export async function recordTeachback(root: string, input: { concept: string; ex
   if (input.verdict === "misconception") c.incorrect++;
   c.lastReviewed = now;
   c.nextReview = addDays(now, input.verdict === "solid" ? INTERVAL_DAYS[c.mastery] : 1);
+  if (input.verdict === "solid" && rank(input.stage) > rank(c.depth)) c.depth = input.stage;
   data.concepts[key] = c;
   await saveConcepts(root, data);
   const icon = { solid: "✅", partial: "🟡", misconception: "❌" }[input.verdict];
   await appendJournal(root, `teach-back · ${c.name} ${icon}`, `"${input.explanation}"${input.feedback ? `\nFeedback: ${input.feedback}` : ""}`);
-  return { key, concept: c };
+  return { key, concept: c, ...pathProgress(data) };
 }
 
 /** Compiles everything learned into one Markdown study guide: .unblackbox/STUDY_GUIDE.md */
@@ -217,8 +276,8 @@ export async function exportStudyGuide(root: string) {
     for (const v of visuals) md.push(`### ${v.title}`, "", v.caption, "", "```mermaid", v.mermaid, "```", "");
   }
   if (concepts.length) {
-    md.push("## Concepts (weakest first)", "", "| Concept | Mastery | Where | Next review |", "|---|---|---|---|");
-    for (const c of concepts) md.push(`| **${c.name}** — ${c.summary.replace(/\|/g, "/").replace(/\n/g, " ")} | ${"●".repeat(c.mastery)}${"○".repeat(5 - c.mastery)} | ${c.files.map((f) => "`" + f + "`").join(", ")} | ${c.nextReview.slice(0, 10)} |`);
+    md.push("## Concepts (weakest first)", "", "| Concept | Mastery | Depth | Where | Next review |", "|---|---|---|---|---|");
+    for (const c of concepts) md.push(`| **${c.name}** — ${c.summary.replace(/\|/g, "/").replace(/\n/g, " ")} | ${"●".repeat(c.mastery)}${"○".repeat(5 - c.mastery)} | ${c.depth ?? "–"} | ${c.files.map((f) => "`" + f + "`").join(", ")} | ${c.nextReview.slice(0, 10)} |`);
     md.push("", "## Self-test", "", "Cover the table above and try to explain each concept out loud, pointing at the file where it lives.", "");
     for (const c of concepts.slice(0, 8)) md.push(`- [ ] ${c.name}: what does it do in this project, and what breaks without it?`);
     md.push("");

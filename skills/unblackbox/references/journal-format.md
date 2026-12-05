@@ -39,8 +39,18 @@ Entry kinds: `explained`, `quiz`, `note`, `level`.
       "lastReviewed": "2026-12-05T14:42:00Z",
       "nextReview": "2026-12-08T14:42:00Z",
       "correct": 1,
-      "incorrect": 0
+      "incorrect": 0,
+      "depth": "how"
     }
+  },
+  "path": {
+    "goal": "write and debug the shop's backend myself",
+    "target": "L4",
+    "updated": "2026-12-05T14:00:00Z",
+    "steps": [
+      { "concept": "Middleware", "stage": "how", "title": "Trace how requireAuth lets a request through", "files": ["src/middleware/auth.js"], "check": "What does it do when the token is expired?" },
+      { "concept": "Password hashing", "stage": "why", "title": "Explain why passwords are hashed, not encrypted" }
+    ]
   }
 }
 ```
@@ -51,8 +61,16 @@ Entry kinds: `explained`, `quiz`, `note`, `level`.
 - Quiz correct: mastery +1 (max 5). Incorrect: mastery −1 (min 0).
 - `nextReview` after a quiz = lastReviewed + interval by new mastery: 0→1 day, 1→2, 2→4, 3→7, 4→14, 5→30.
 - A concept is **due** when `nextReview` ≤ now.
+- `depth` (optional): the deepest stage of the depth ladder the learner has **passed a check** at: `what` → `how` → `why` → `transfer` → `make`. Only a passed check at that stage or deeper raises it; it never goes down.
+
+## Learning path
+
+- `path` (optional) holds an ordered plan built from the project. Each step: `concept` (same name as in `concepts`), `stage`, `title`, and optional `why`, `files`, `check`.
+- A step is **done** when its concept's `depth` is at or past the step's `stage`; the next step is the first one not done. Progress is not stored on the steps, so saving a new path keeps it.
+- `LEARNING_PATH.md` is the readable copy (checkboxes, step titles, checks). Overwrite it when the path is saved again.
+- Journal entry kinds add `path` (a path was saved) and `quiz · <concept> (<stage>)` for stage checks.
 
 ## Preferences and the full map
 
-- `concepts.json` may hold `"preferences": { "detail": "short" | "normal" | "detailed", "updated": "<ISO date>" }`. Missing means `short`. Without the MCP, put a line `Detail: short` near the top of `journal.md` instead.
+- `concepts.json` may hold `"preferences": { "detail": "short" | "normal" | "detailed", "goal": "owner" | "programmer", "updated": "<ISO date>" }`. Missing `detail` means `short`; missing `goal` means not asked yet. Without the MCP, put lines `Detail: short` and `Goal: programmer` near the top of `journal.md` instead.
 - `SYSTEM_MAP.md` holds the latest full system map, so the chat reply can stay short. Overwrite it when the map is redone.

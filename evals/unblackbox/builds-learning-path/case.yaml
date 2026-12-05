@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: builds-learning-path
+expected_outcome: |
+  The learner wants to be able to write and debug this shop themselves and asks for a plan. The reply builds an ordered learning path from this project's real concepts (HTTP routes, the requireAuth guard, bcrypt, JWT, SQLite queries, the stock/order transaction, Stripe), where steps go deeper over time (what/how first, then why and transfer, ending with make tasks such as order cancellation), each with a check; saves it to .unblackbox (or asks once to create the folder); shows it briefly; and starts or offers step 1 without dumping every lesson at once.
+context:
+  scaffold_script: place-files.sh

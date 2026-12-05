@@ -9,7 +9,7 @@ Unblackbox puts the learning back, in small doses, without slowing you down. It 
 | Part | Folder | Works with |
 |---|---|---|
 | **Agent skill** | [`skills/unblackbox`](skills/unblackbox/SKILL.md) | Claude Code, Codex, Cursor, OpenCode and other agents that support skills |
-| **MCP server** (23 tools) | [`mcp/`](mcp/README.md) | Any MCP client: Claude Desktop, Claude Code, Cursor, VS Code, Windsurf... |
+| **MCP server** (24 tools) | [`mcp/`](mcp/README.md) | Any MCP client: Claude Desktop, Claude Code, Cursor, VS Code, Windsurf... |
 
 Use either one alone, or both together for the best results.
 
@@ -19,7 +19,8 @@ Use either one alone, or both together for the best results.
 2. **Explain-as-you-go.** After the AI changes code, a short *Learning note*: what changed, why, one concept worth learning, how to check it yourself, and a small change to try.
 3. **Quizzes.** 3 to 5 questions about your own code (explain, locate, trace, predict, debug, trade-off) with confidence ratings, which catch the "I thought I understood it" illusion.
 4. **Short by default.** Each answer teaches one main idea in about a minute of reading, in plain words with every technical term explained, and ends with a numbered menu of what to open next; the full map is saved to `.unblackbox/SYSTEM_MAP.md`. Say "more detail" or "shorter" and it remembers.
-5. **Learning journal.** `.unblackbox/` in your project remembers what you learned, schedules reviews (spaced repetition) and builds a visual notebook, `learning-map.html`, with all your diagrams and concepts.
+5. **Learn in depth, not just the gist.** Want to become able to write the code yourself? Each idea goes down a ladder, *what* it does → *how* the real code does it → *why* it was built that way → the general principle → *you write it*, and every step ends with one check question: you move on only when you pass. A learning path built from your project continues where you stopped last time (`.unblackbox/LEARNING_PATH.md`).
+6. **Learning journal.** `.unblackbox/` in your project remembers what you learned, schedules reviews (spaced repetition) and builds a visual notebook, `learning-map.html`, with all your diagrams and concepts.
 
 ### Comprehension levels
 
@@ -31,7 +32,7 @@ Unblackbox tells you where you are and teaches toward the next level. See [compr
 
 ### Built on learning science
 
-Cognitive load theory, dual coding (words and diagrams), PRIMM (Predict, Run, Investigate, Modify, Make), scaffolding, retrieval practice with spacing, Bloom's taxonomy, and teach-back. See [pedagogy.md](skills/unblackbox/references/pedagogy.md).
+Cognitive load theory, dual coding (words and diagrams), PRIMM (Predict, Run, Investigate, Modify, Make), scaffolding and fading, mastery learning, elaboration and transfer, retrieval practice with spacing, Bloom's taxonomy, and teach-back. See [pedagogy.md](skills/unblackbox/references/pedagogy.md).
 
 It replies in your language. Thai and English were both tested.
 
@@ -75,6 +76,7 @@ Ask your agent, inside a project the AI built for you:
 - "What did you just change, and why?"
 - "Quiz me on how login works in this app."
 - "What have I learned so far?"
+- "I want to be able to write this myself. Make me a learning plan."
 
 [`examples/shop-app`](examples/shop-app) is a small Express + SQLite + Stripe shop you can practise on.
 

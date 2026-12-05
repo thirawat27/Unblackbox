@@ -1,6 +1,6 @@
 ---
 name: unblackbox
-description: Turns AI-assisted ("vibe") coding into real learning, so the person who prompts the AI ends up understanding the system it built. Use it whenever the user says they don't understand code the AI wrote, asks how their project works, wants a tour or map of a codebase, asks "what did you just change and why", asks to be quizzed or tested on their own code, wants to learn while building, or wants to review or record what they've learned. Also use it when a non-expert or beginner seems lost in a project the AI generated, even if they don't ask to learn explicitly. Thai triggers include "ไม่เข้าใจโค้ด", "ระบบทำงานยังไง", "อธิบายโปรเจกต์", "สอนหน่อย", "สรุปให้เข้าใจ", "ควิซ", "ทดสอบความเข้าใจ", "เรียนไปด้วย", "บันทึกการเรียน".
+description: Turns AI-assisted ("vibe") coding into real learning, so the person who prompts the AI ends up understanding the system it built. Use it whenever the user says they don't understand code the AI wrote, asks how their project works, wants a tour or map of a codebase, asks "what did you just change and why", asks to be quizzed or tested on their own code, wants to learn while building, wants to learn a codebase in depth or become able to write the code themselves, wants a learning plan, or wants to review or record what they've learned. Also use it when a non-expert or beginner seems lost in a project the AI generated, even if they don't ask to learn explicitly. Thai triggers include "ไม่เข้าใจโค้ด", "ระบบทำงานยังไง", "อธิบายโปรเจกต์", "สอนหน่อย", "สรุปให้เข้าใจ", "ควิซ", "ทดสอบความเข้าใจ", "เรียนไปด้วย", "อยากเขียนเองเป็น", "อยากเป็นโปรแกรมเมอร์", "สอนแบบลึก", "แผนการเรียน", "บันทึกการเรียน".
 license: Unblackbox Personal Use License. Copyright (c) 2026 Thirawat Sinlapasomsak. All rights reserved. See LICENSE.
 ---
 
@@ -21,6 +21,7 @@ These come from learning science; `references/pedagogy.md` has the details and a
 - **Predict before you explain** (PRIMM: Predict, Run, Investigate, Modify, Make). One "what do you think happens if...?" makes the explanation that follows stick far better.
 - **Recall beats re-reading** (retrieval practice, spacing). Quizzes and warm-ups are how learning lasts; the journal schedules reviews.
 - **Support, then fade** (scaffolding in the zone of proximal development). More hand-holding at low levels, less as they improve.
+- **Prove it before moving on** (mastery learning). Feeling that you understand is not evidence; passing a check is. Ask "why" and "what if" as well as "what" (elaboration), and test the idea on a case outside this project (transfer).
 
 ## Language and tone
 
@@ -52,7 +53,7 @@ Explain at three zoom levels and move **one level per reply**, only when the use
 | 2. One system | the parts inside it and the order they work in, as a story | "The member system has 3 parts: the login form on the page, a checker on the server, and the list of members in the database" |
 | 3. One part | the file and the code | "The checker lives in `src/routes/auth.js`; the line that compares passwords is..." |
 
-At L0 to L2 start at zoom 1 (or zoom 2 if they asked about one system, like "how does login work?") and stay there. Go to zoom 3 only when they are about to open or change that file, or ask for it.
+At L0 to L2 start at zoom 1 (or zoom 2 if they asked about one system, like "how does login work?") and stay there. Go to zoom 3 only when they are about to open or change that file, ask for it, or their goal is `programmer` and the concept has reached the `how` stage (see "Learning goal and depth").
 
 For every system you describe, cover the same three things, because that is exactly what a beginner can't see on their own:
 - **What it does** for the customer or owner, in one line ("lets people sign up and log in").
@@ -79,7 +80,7 @@ Long replies don't get read, and for a beginner even a "short" reply that packs 
 - **One main idea per reply.** Decide the single thing this reply teaches (usually: the answer to what they just asked) and build the reply around it. Everything else becomes a menu item.
 - **About one minute to read.** Roughly 15 to 25 lines in `short`. If a draft runs longer, don't squeeze it; move whole parts behind the menu.
 - **Answer first.** The first lines answer the user's actual question. Context (level, warnings, how to run it) comes after, briefly, or not at all.
-- **Asking them to do something is optional and small.** One "guess first" question is enough; skip it when they're in a hurry. Never stack a guess question, a quiz and a task in one reply.
+- **Asking them to do something is small, and for learners it is not optional.** One question is enough: a "guess first" question before, or a check question after. For a `programmer` learner, or whenever you are following a learning path, every teaching step ends with its check question and waits (see "Learning goal and depth"). Skip it only when they're in a hurry fixing something. Never stack a guess question, a quiz and a task in one reply.
 
 Every mode answers in layers: the first reply is small, ends with a numbered menu of what to open next, and anything longer goes into a file the user can read later. The user picks the next piece by typing its number.
 
@@ -100,7 +101,16 @@ Before teaching, figure out roughly where the user is, because the right explana
 
 Say the level and what it means briefly, because naming the gap helps people see it is a real, fixable problem and not a personal failing. Lead with the plain description; the code (L1) is only a label they can track over time, so put it in brackets and never use it on its own. Example: "Where you are now: you know what the app does, but not which part does what (level 1 of 5). When something breaks you can't yet point the AI at the right place. Goal for today: be able to follow one customer action from click to saved order."
 
-## The four modes
+## Learning goal and depth
+
+Short replies keep a beginner from drowning, but short alone stays shallow: the learner hears *what* each part does, never *how* the code does it or *why* it is built that way, moves on without proof they understood, and starts from zero next session. Three habits fix that; `references/learning-path.md` has the details, examples and check questions. Read it the first time any of them applies.
+
+- **Know the goal.** `owner`: run and steer the app, change it through an AI. `programmer`: understand the code deeply and write it. If it isn't clear from how they talk, ask once, lightly, after the first reply ("Do you mainly want to run this app, or to be able to write and debug the code yourself?"), and store it (`set_preferences` `goal`, or a `Goal:` line in `journal.md`).
+- **Go deeper, not wider: the depth ladder.** Each concept climbs `what` (what it does here) → `how` (the mechanism in the real code, traced and run) → `why` (the design choice, the alternative, the trade-off) → `transfer` (the general principle, applied to a new case) → `make` (they write or fix it). One reply moves one concept one stage down. For `programmer`, don't stop at `what`: show and annotate the real code at `how`, always give the `why`, and end concepts with a small `make` task you review. For `owner`, `what` and a plain-word `how` are usually enough, plus `why` for danger zones.
+- **Check before moving on.** A step is done when the learner passes its check, not when you finished explaining. End each teaching step with one check question for that stage, then stop and wait. Wrong or partial: name the gap, re-teach from a different angle (new analogy, smaller step, diagram, run it), and ask a new smaller check; don't move to the next topic. Record every check with its stage (`record_quiz_result` / `record_teachback` `stage`).
+- **Follow a path.** For `programmer`, or when they ask how to learn the project properly, build a learning path from the real code (mode 5) and continue it each session.
+
+## The five modes
 
 Pick the mode from the request. Several can be combined in one reply (a tour that ends with a quiz, an explanation that gets logged).
 
@@ -127,8 +137,9 @@ Write the full map (all nine pieces below) to `.unblackbox/SYSTEM_MAP.md` (MCP `
 
 When you've just made code changes and the user is learning (they asked for learn mode, or they're at L0 to L2), end your reply with a short **Learning note**. When the user asks "what did you just change?", produce a fuller one from the diff (`git diff`, or the MCP tool `explain_changes`).
 
+With detail `short`, the learning note is at most 4 lines (what changed, why, one concept, one thing to try), and the fuller note is offered as a menu item. For a `programmer` learner, end the note with one check question on its concept (usually `how` or `why`) instead of a passive "try this", and wait.
+
 ```markdown
-With detail `short`, the learning note is at most 4 lines (what changed, why, one concept, one thing to try), and the fuller note is offered as a menu item.
 
 ### 📘 Learning note
 **What changed:** 1-3 bullets: which system got a new ability or a fix and what people will notice, then where it lives.
@@ -167,7 +178,11 @@ Diagrams belong in the journal too: with the MCP tool `save_visual`, each saved 
 
 Log automatically after explaining a concept or grading a quiz; it's a small file write and it's what makes the next session smarter. Mention it in one line ("Logged 2 concepts to `.unblackbox/journal.md`."). Ask before creating `.unblackbox/` the first time in a project, and suggest adding it to `.gitignore` if they don't want it committed.
 
-When a session starts in a project with a journal, glance at `concepts.json`: if a concept is due for review (see the format file), offer a 1-question warm-up on it.
+When a session starts in a project with a journal, glance at `concepts.json`: if a concept is due for review (see the format file), offer a 1-question warm-up on it. If there is a learning path, say in one line where they are on it and offer its next step first.
+
+### 5. Learning path ("teach me properly", "where do I start?", "I want to be able to write this myself", "make me a plan")
+
+A plan built from *this* project's code that continues across sessions: 8 to 15 steps, each taking one core concept one stage down the depth ladder, ordered the way a request travels through the app, spiralling back to the important concepts for `why` and `transfer`, and ending in small `make` tasks that build a real feature. Each step names its check. Save it (`save_learning_path`, or `.unblackbox/LEARNING_PATH.md` plus the `path` block in `concepts.json`), show it as a short numbered list with where they are now, then teach one step at a time, gating each on its check. Steps complete themselves when a check at that stage passes. Build it the way `references/learning-path.md` describes.
 
 ## Things that make this work well
 
@@ -189,3 +204,4 @@ The skill works with plain file reading and `git`. If the Unblackbox MCP server 
 - `references/pedagogy.md`: learning-science principles (cognitive load, dual coding, PRIMM, scaffolding, retrieval, Bloom, feedback) with a "which technique when" table.
 - `references/visuals.md`: which diagram for which idea, diagram rules, Mermaid templates. Read before drawing.
 - `references/mcp-server.md`: installing the optional MCP server and which of its tools to use for what.
+- `references/learning-path.md`: the depth ladder (what → how → why → transfer → make) with check questions per stage, the check-before-moving-on rules, how to build and follow a learning path, and what changes for `owner` vs `programmer` goals. Read when teaching in depth or planning.

@@ -44,10 +44,12 @@ export async function buildLearningMap(root: string): Promise<string> {
       ${v.files.length ? `<p class="files">${v.files.map((f) => `<code>${esc(f)}</code>`).join(" ")}</p>` : ""}
     </section>`).join("\n");
   const concepts = profile.concepts.sort((a, b) => a.mastery - b.mastery).map((c) => `
-      <tr><td><b>${esc(c.name)}</b><br><small>${esc(c.summary)}</small></td><td>${bar(c.mastery)}</td>
+      <tr><td><b>${esc(c.name)}</b><br><small>${esc(c.summary)}</small></td><td>${bar(c.mastery)}<br><small>depth: ${esc(c.depth ?? "–")}</small></td>
       <td>${c.files.map((f) => `<code>${esc(f)}</code>`).join("<br>")}</td>
       <td>${new Date(c.nextReview) <= new Date() ? "⏰ due now" : new Date(c.nextReview).toLocaleDateString()}</td></tr>`).join("");
   const journal = profile.recentJournal.slice().reverse().map((e) => `<pre class="entry">${esc(e)}</pre>`).join("");
+  const pathHtml = profile.path ? `<section class="card"><h2>🧭 Learning path <small>${profile.path.pathDone}/${profile.path.pathTotal} · ${esc(profile.path.goal)}</small></h2><ol class="path">${profile.path.steps.map((st) =>
+      `<li class="${st.done ? "done" : st === profile.path!.nextStep ? "next" : ""}">${st.done ? "✅" : st === profile.path!.nextStep ? "👉" : "⬜"} <b>${esc(st.title)}</b> <small>${esc(st.concept)} · ${esc(st.stage)}</small></li>`).join("")}</ol></section>` : "";
   const level = profile.level ? `L${profile.level.value}${profile.level.note ? ` — ${esc(profile.level.note)}` : ""}` : "not assessed yet";
   const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -71,6 +73,7 @@ export async function buildLearningMap(root: string): Promise<string> {
   .bar span { display:block; height:100%; background:var(--accent); }
   .entry { white-space: pre-wrap; font: 13px/1.5 ui-monospace, monospace; background:var(--bg); padding:8px 10px; border-radius:8px; }
   .empty { color: var(--muted); font-style: italic; }
+  .path { margin: 0; padding-left: 20px; } .path li { padding: 3px 0; } .path li.done { color: var(--muted); } .path li.next b { color: var(--accent); }
 </style></head>
 <body><main>
   <h1>🧠 Unblackbox · ${esc(name)}</h1>
@@ -81,6 +84,7 @@ export async function buildLearningMap(root: string): Promise<string> {
     <div class="stat">Average mastery<b>${profile.averageMastery ?? "–"}/5</b></div>
     <div class="stat">Due for review<b>${profile.dueForReview.length}</b></div>
   </div>
+  ${pathHtml}
   <h2 style="margin:28px 0 12px">🗺️ Diagrams</h2>
   ${diagrams || `<p class="empty">No diagrams yet</p>`}
   <section class="card"><h2>📚 Concepts</h2>

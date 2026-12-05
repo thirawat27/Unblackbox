@@ -6,5 +6,8 @@
   "tour-for-non-programmer-thai": "examples/shop-app",
   "short-tour-ends-with-menu": "examples/shop-app",
   "tour-go-api": "examples/polyglot/go-api",
-  "remembers-shorter-preference": "examples/shop-app"
+  "remembers-shorter-preference": "examples/shop-app",
+  "programmer-learns-login-in-depth": "examples/shop-app",
+  "reteach-after-wrong-check": "examples/shop-app",
+  "builds-learning-path": "examples/shop-app"
 }
