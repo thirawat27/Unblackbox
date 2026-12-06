@@ -1,6 +1,6 @@
 {
   "name": "unblackbox-mcp",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "MCP server that helps people who build with AI understand the systems they own: project maps, diagrams, change explanations, quizzes and a learning journal.",
   "type": "module",
   "bin": {
