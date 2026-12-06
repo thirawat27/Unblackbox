@@ -1,0 +1,22 @@
+[
+  { "query": "my cousin built me a booking site with cursor and now a customer says they got charged twice. i have no idea where the payment stuff even is in the code, can you help me figure out what's going on and explain it so i'm not lost next time", "should_trigger": true },
+  { "query": "ช่วยอธิบายหน่อยว่าโปรเจกต์นี้ทำงานยังไง ผมสั่ง claude ทำร้านขายเสื้อออนไลน์ให้ แต่ตอนนี้อ่านโค้ดไม่ออกเลยว่าอะไรอยู่ตรงไหน", "should_trigger": true },
+  { "query": "you just added that /api/refunds thing and changed like 4 files, what did you actually do and why? I want to understand it before I merge", "should_trigger": true },
+  { "query": "quiz me on how checkout works in this repo, I want to know if I actually understand it or am just nodding along", "should_trigger": true },
+  { "query": "I want to get to the point where I can write features in this Next.js app myself instead of always asking the AI. where should I start? make me a plan based on this codebase", "should_trigger": true },
+  { "query": "อยากให้สอนแบบลึกๆ เรื่องระบบ login ของแอปนี้ ไม่เอาแค่ภาพรวม อยากเขียนเองเป็น", "should_trigger": true },
+  { "query": "what have I learned so far about this project? last week we went through the auth stuff and the database and I forgot most of it", "should_trigger": true },
+  { "query": "ok the app works but honestly I don't understand any of it. if it breaks at 2am I'm screwed. can you give me a map of what's in here? it's the flask app in ~/projects/tutorbot", "should_trigger": true },
+  { "query": "พอกดสมัครสมาชิกแล้วขึ้น error 500 ครับ ผมไม่รู้เลยว่ามันพังตรงไหน ใช้ AI เขียนทั้งหมด ช่วยดูแล้วอธิบายให้เข้าใจด้วย", "should_trigger": true },
+  { "query": "can you keep teaching me as you build this? like after each change tell me the one thing I should learn from it. I'm a designer, not a dev", "should_trigger": true },
+  { "query": "explain how JWT refresh tokens work in general, I'm writing a blog post comparing them to session cookies", "should_trigger": false },
+  { "query": "refactor src/routes/orders.js to use async/await and add input validation with zod, keep the same API shape", "should_trigger": false },
+  { "query": "write jest unit tests for src/payments.js, mock stripe, cover the failure path too", "should_trigger": false },
+  { "query": "I'm preparing a 45-min workshop for junior devs on React hooks, help me outline the slides and two hands-on exercises", "should_trigger": false },
+  { "query": "review this diff of our auth middleware for security issues before I merge, we're a team of 4 backend engineers", "should_trigger": false },
+  { "query": "bcrypt vs argon2 for a new project in 2026, which one and what cost settings?", "should_trigger": false },
+  { "query": "สรุปบทความนี้ให้หน่อย เรื่อง microservices กับ monolith อันไหนเหมาะกับทีมเล็ก", "should_trigger": false },
+  { "query": "quick: which file sets the CORS origin in this express repo? just the path, thanks", "should_trigger": false },
+  { "query": "generate a README for this project with install steps, env vars and an architecture section", "should_trigger": false },
+  { "query": "make me a 30-day study plan to learn Python from scratch, I've never coded before", "should_trigger": false }
+]

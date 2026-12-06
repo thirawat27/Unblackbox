@@ -9,5 +9,8 @@
   "remembers-shorter-preference": "examples/shop-app",
   "programmer-learns-login-in-depth": "examples/shop-app",
   "reteach-after-wrong-check": "examples/shop-app",
-  "builds-learning-path": "examples/shop-app"
+  "builds-learning-path": "examples/shop-app",
+  "debug-together-payment-error-thai": "examples/shop-app",
+  "expert-direct-question-no-lesson": "examples/shop-app",
+  "warmup-targets-misconception": "examples/shop-app"
 }

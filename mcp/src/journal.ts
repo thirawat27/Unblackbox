@@ -15,7 +15,14 @@ export interface Concept {
   incorrect: number;
   /** Deepest stage of the depth ladder the learner has shown (by passing a check), if any. */
   depth?: Stage;
+  /** Wrong mental models seen in this learner's answers and not yet shown to be fixed, e.g. "thinks the browser checks the password". */
+  misconceptions?: Misconception[];
 }
+
+export interface Misconception { text: string; seen: string }
+
+/** How well the learner's confidence (1-5) matches whether they were right. */
+export interface Calibration { rated: number; confidentWrong: number; unsureRight: number }
 
 /**
  * Depth ladder: how far down one concept the learner has gone.
@@ -37,6 +44,7 @@ export interface ConceptsFile {
   level?: { value: number; updated: string; note?: string };
   preferences?: { detail?: Detail; goal?: Goal; updated: string };
   path?: LearningPath;
+  calibration?: Calibration;
   concepts: Record<string, Concept>;
 }
 
@@ -101,6 +109,8 @@ export async function logLearning(root: string, input: { concept: string; summar
   const now = new Date().toISOString();
   const prev = data.concepts[key];
   data.concepts[key] = {
+    // Keep what earlier checks proved (depth, open misconceptions): explaining a concept again must not erase progress.
+    ...prev,
     name: input.concept,
     summary: input.summary,
     files: [...new Set([...(prev?.files ?? []), ...(input.files ?? [])])],
@@ -117,7 +127,35 @@ export async function logLearning(root: string, input: { concept: string; summar
   return { key, concept: data.concepts[key], isNew: !prev };
 }
 
-export async function recordQuiz(root: string, input: { concept: string; correct: boolean; question?: string; note?: string; stage?: Stage }) {
+const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** Adds a newly seen wrong mental model and/or removes one the learner has now shown is fixed. Keeps the 5 most recent. */
+function updateMisconceptions(c: Concept, now: string, seen?: string, fixed?: string) {
+  let list = c.misconceptions ?? [];
+  if (fixed?.trim()) list = list.filter((m) => !sameText(m.text, fixed));
+  if (seen?.trim()) list = [...list.filter((m) => !sameText(m.text, seen)), { text: seen.trim(), seen: now }].slice(-5);
+  if (list.length) c.misconceptions = list; else delete c.misconceptions;
+}
+
+/** Confident (4-5) but wrong is the illusion of understanding; unsure (1-2) but right is knowledge they don't trust yet. */
+function updateCalibration(data: ConceptsFile, correct: boolean, confidence?: number) {
+  if (confidence === undefined) return;
+  const cal = data.calibration ?? { rated: 0, confidentWrong: 0, unsureRight: 0 };
+  cal.rated++;
+  if (confidence >= 4 && !correct) cal.confidentWrong++;
+  if (confidence <= 2 && correct) cal.unsureRight++;
+  data.calibration = cal;
+}
+
+/** A plain reading of the calibration counts, so the teacher knows which way to lean. Needs at least 4 rated answers. */
+export function calibrationTendency(cal?: Calibration): "not enough data" | "overconfident" | "underconfident" | "well calibrated" {
+  if (!cal || cal.rated < 4) return "not enough data";
+  if (cal.confidentWrong / cal.rated >= 0.25) return "overconfident";
+  if (cal.unsureRight / cal.rated >= 0.25) return "underconfident";
+  return "well calibrated";
+}
+
+export async function recordQuiz(root: string, input: { concept: string; correct: boolean; question?: string; note?: string; stage?: Stage; confidence?: number; misconception?: string; fixedMisconception?: string }) {
   await ensureRoot(root);
   const data = await loadConcepts(root);
   const key = conceptKey(input.concept);
@@ -130,11 +168,19 @@ export async function recordQuiz(root: string, input: { concept: string; correct
   c.lastReviewed = now;
   c.nextReview = addDays(now, input.correct ? INTERVAL_DAYS[c.mastery] : 1);
   if (input.correct && rank(input.stage) > rank(c.depth)) c.depth = input.stage;
+  updateMisconceptions(c, now, input.misconception, input.fixedMisconception);
+  updateCalibration(data, input.correct, input.confidence);
   data.concepts[key] = c;
   await saveConcepts(root, data);
-  const body = [input.question && `Q: ${input.question}`, input.note].filter(Boolean).join("\n") || (input.correct ? "correct" : "needs review");
+  const body = [
+    input.question && `Q: ${input.question}`,
+    input.note,
+    input.confidence !== undefined && `Confidence: ${input.confidence}/5`,
+    input.misconception && `Misconception: ${input.misconception}`,
+    input.fixedMisconception && `Fixed: ${input.fixedMisconception}`,
+  ].filter(Boolean).join("\n") || (input.correct ? "correct" : "needs review");
   await appendJournal(root, `quiz · ${c.name}${input.stage ? ` (${input.stage})` : ""} ${input.correct ? "✅" : "❌"}`, body);
-  return { key, concept: c, ...pathProgress(data) };
+  return { key, concept: c, calibration: calibrationTendency(data.calibration), ...pathProgress(data) };
 }
 
 export async function setLevel(root: string, value: number, note?: string) {
@@ -207,7 +253,9 @@ export async function getProfile(root: string, recentEntries = 8) {
   const data = await loadConcepts(root);
   const now = Date.now();
   const list = Object.entries(data.concepts).map(([key, c]) => ({ key, ...c }));
-  const due = list.filter((c) => new Date(c.nextReview).getTime() <= now).sort((a, b) => a.mastery - b.mastery);
+  // Due concepts with an open misconception come first: a wrong model left in place spreads into everything built on it.
+  const open = (c: Concept) => c.misconceptions?.length ?? 0;
+  const due = list.filter((c) => new Date(c.nextReview).getTime() <= now).sort((a, b) => (open(b) > 0 ? 1 : 0) - (open(a) > 0 ? 1 : 0) || a.mastery - b.mastery);
   let recent: string[] = [];
   try {
     const txt = await fs.readFile(path.join(dirOf(root), "journal.md"), "utf8");
@@ -222,8 +270,10 @@ export async function getProfile(root: string, recentEntries = 8) {
     path: data.path ? { goal: data.path.goal, target: data.path.target ?? null, ...pathProgress(data) } : null,
     conceptCount: list.length,
     averageMastery: list.length ? +(list.reduce((s, c) => s + c.mastery, 0) / list.length).toFixed(2) : null,
-    dueForReview: due.map((c) => ({ key: c.key, name: c.name, mastery: c.mastery, files: c.files })),
+    dueForReview: due.map((c) => ({ key: c.key, name: c.name, mastery: c.mastery, files: c.files, misconceptions: (c.misconceptions ?? []).map((m) => m.text) })),
     weakest: [...list].sort((a, b) => a.mastery - b.mastery).slice(0, 5).map((c) => ({ key: c.key, name: c.name, mastery: c.mastery })),
+    openMisconceptions: list.flatMap((c) => (c.misconceptions ?? []).map((m) => ({ concept: c.name, text: m.text, seen: m.seen }))),
+    calibration: { ...(data.calibration ?? { rated: 0, confidentWrong: 0, unsureRight: 0 }), tendency: calibrationTendency(data.calibration) },
     concepts: list.map((c) => ({ key: c.key, name: c.name, mastery: c.mastery, depth: c.depth ?? null, summary: c.summary, files: c.files, nextReview: c.nextReview })),
     recentJournal: recent,
   };
@@ -234,7 +284,7 @@ export async function getProfile(root: string, recentEntries = 8) {
  * Their own words become the concept summary (more memorable than ours); the verdict
  * from the assistant adjusts mastery like a quiz answer.
  */
-export async function recordTeachback(root: string, input: { concept: string; explanation: string; verdict: "solid" | "partial" | "misconception"; feedback?: string; stage?: Stage }) {
+export async function recordTeachback(root: string, input: { concept: string; explanation: string; verdict: "solid" | "partial" | "misconception"; feedback?: string; stage?: Stage; misconception?: string; fixedMisconception?: string }) {
   await ensureRoot(root);
   const data = await loadConcepts(root);
   const key = conceptKey(input.concept);
@@ -247,10 +297,12 @@ export async function recordTeachback(root: string, input: { concept: string; ex
   c.lastReviewed = now;
   c.nextReview = addDays(now, input.verdict === "solid" ? INTERVAL_DAYS[c.mastery] : 1);
   if (input.verdict === "solid" && rank(input.stage) > rank(c.depth)) c.depth = input.stage;
+  updateMisconceptions(c, now, input.misconception, input.fixedMisconception);
   data.concepts[key] = c;
   await saveConcepts(root, data);
   const icon = { solid: "✅", partial: "🟡", misconception: "❌" }[input.verdict];
-  await appendJournal(root, `teach-back · ${c.name} ${icon}`, `"${input.explanation}"${input.feedback ? `\nFeedback: ${input.feedback}` : ""}`);
+  const extra = [input.feedback && `Feedback: ${input.feedback}`, input.misconception && `Misconception: ${input.misconception}`, input.fixedMisconception && `Fixed: ${input.fixedMisconception}`].filter(Boolean);
+  await appendJournal(root, `teach-back · ${c.name} ${icon}`, [`"${input.explanation}"`, ...extra].join("\n"));
   return { key, concept: c, ...pathProgress(data) };
 }
 
@@ -278,6 +330,8 @@ export async function exportStudyGuide(root: string) {
   if (concepts.length) {
     md.push("## Concepts (weakest first)", "", "| Concept | Mastery | Depth | Where | Next review |", "|---|---|---|---|---|");
     for (const c of concepts) md.push(`| **${c.name}** — ${c.summary.replace(/\|/g, "/").replace(/\n/g, " ")} | ${"●".repeat(c.mastery)}${"○".repeat(5 - c.mastery)} | ${c.depth ?? "–"} | ${c.files.map((f) => "`" + f + "`").join(", ")} | ${c.nextReview.slice(0, 10)} |`);
+    const wrong = concepts.flatMap((c) => (c.misconceptions ?? []).map((m) => `- **${c.name}:** ${m.text}`));
+    if (wrong.length) md.push("", "## Ideas to double-check", "", "Things your answers suggested that the code doesn't do. Check each one against the file before trusting it.", "", ...wrong);
     md.push("", "## Self-test", "", "Cover the table above and try to explain each concept out loud, pointing at the file where it lives.", "");
     for (const c of concepts.slice(0, 8)) md.push(`- [ ] ${c.name}: what does it do in this project, and what breaks without it?`);
     md.push("");

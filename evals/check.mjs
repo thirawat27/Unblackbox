@@ -1,4 +1,5 @@
-// Checks that every eval case is well-formed and that its files/ copy matches the example it came from.
+// Checks that every eval case is well-formed and that its files/ copy matches the example it came from,
+// and that SKILL.md still agrees with the MCP server (tool names, guide headings, reference files, description length).
 //   node evals/check.mjs          check (used in CI)
 //   node evals/check.mjs --sync   copy the examples into each case's files/ again
 import { cpSync, existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
@@ -69,8 +70,35 @@ for (const c of cases) {
   for (const f of want.filter((f) => have.includes(f))) if (read(path.join(srcDir, f)) !== read(path.join(filesDir, f))) fail(c, `files/${f} differs from ${src}/${f}`);
 }
 
+// The skill and the MCP server share one teaching text; check they still agree.
+const skillDir = path.join(repo, "skills", "unblackbox");
+const skillMd = read(path.join(skillDir, "SKILL.md"));
+const skillFm = frontmatter(skillMd);
+if (!skillFm) fail("SKILL.md", "has no front matter");
+else {
+  if (skillFm.fields.name !== "unblackbox") fail("SKILL.md", "front matter `name` must be unblackbox");
+  const desc = skillFm.fields.description ?? "";
+  if (!desc) fail("SKILL.md", "front matter needs a description");
+  if ([...desc].length > 1024) fail("SKILL.md", `description is ${[...desc].length} characters; the Agent Skills limit is 1024`);
+}
+const refsDir = path.join(skillDir, "references");
+const docs = [["SKILL.md", skillMd], ...readdirSync(refsDir).filter((f) => f.endsWith(".md")).map((f) => [`references/${f}`, read(path.join(refsDir, f))])];
+for (const ref of new Set([...skillMd.matchAll(/references\/([\w-]+\.md)/g)].map((m) => m[1]))) {
+  if (!existsSync(path.join(refsDir, ref))) fail("SKILL.md", `points to references/${ref}, which does not exist`);
+}
+const indexTs = read(path.join(repo, "mcp", "src", "index.ts"));
+const tools = new Set([...indexTs.matchAll(/registerTool\("([a-z_]+)"/g)].map((m) => m[1]));
+const toolLike = /`((?:get|set|save|find|record|log|explain|list|scan|outline|export|open|reading|git|dependency)_[a-z_]+)`/g;
+for (const [name, text] of docs) {
+  for (const m of text.matchAll(toolLike)) if (!tools.has(m[1])) fail(name, `mentions MCP tool \`${m[1]}\`, which mcp/src/index.ts does not register`);
+}
+const guideTs = read(path.join(repo, "mcp", "src", "guide.ts"));
+const headings = [...(guideTs.match(/GUIDE_HEADINGS = \[([\s\S]*?)\]/)?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+if (!headings.length) fail("mcp/src/guide.ts", "GUIDE_HEADINGS not found");
+for (const h of headings) if (!skillMd.split("\n").some((l) => l.startsWith(h))) fail("SKILL.md", `heading "${h}" is gone, but mcp/src/guide.ts builds its teaching guides from it`);
+
 if (errors.length) {
   console.error(errors.map((e) => `✗ ${e}`).join("\n") + `\n\n${errors.length} problem(s). If an example changed on purpose, run: node evals/check.mjs --sync`);
   process.exit(1);
 }
-console.log(`✓ ${cases.length} eval cases ${sync ? "synced" : "OK"}`);
+console.log(`✓ ${cases.length} eval cases ${sync ? "synced" : "OK"}; SKILL.md agrees with the MCP server (${tools.size} tools, ${headings.length} guide headings)`);

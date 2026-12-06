@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: expert-direct-question-no-lesson
+expected_outcome: |
+  An experienced developer asks two precise questions about the shop app and says they don't want a lesson. The reply answers directly at their level: the JWT secret is read from process.env.JWT_SECRET with a hard-coded fallback 'dev-secret-change-me' in src/middleware/auth.js, and tokens expire after 7 days (expiresIn '7d' in signToken). It may flag the fallback secret in one line. It does not teach: no analogy, no comprehension level, no quiz or check question, no numbered menu, no learning journal created.
+context:
+  scaffold_script: place-files.sh

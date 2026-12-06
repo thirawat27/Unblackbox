@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: debug-together-payment-error-thai
+expected_outcome: |
+  A Thai owner who only codes through an AI reports that customers see "Something went wrong" at checkout while the stock has already gone down. The reply finds the real cause in the code (orders.js saves the order and takes the stock inside a transaction, then calls Stripe through payments.js; if that call fails, for example because STRIPE_SECRET_KEY is missing and the placeholder key is used, the error handler in server.js answers "Something went wrong" although the order and stock change are already saved). It explains the chain in plain Thai in terms of systems (orders, stock, payments), shows that the real error is printed in the terminal running the server, says how to tell the problem is fixed, asks before changing payment or order code, and gives a ready-to-use sentence for asking an AI about this next time. It does not turn into a full project tour.
+context:
+  scaffold_script: place-files.sh

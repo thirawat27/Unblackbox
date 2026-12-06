@@ -186,3 +186,42 @@ test("journal: depth only goes up, and only on a pass", async () => {
   await assert.rejects(saveLearningPath(dir, { goal: "g", steps: [] }), /at least one step/);
   await assert.rejects(setPreferences(dir, {}), /detail, goal/);
 });
+test("journal: re-explaining a concept keeps its depth and open misconceptions", async () => {
+  const dir = tmp("keep");
+  await recordQuiz(dir, { concept: "JWT", correct: true, stage: "how" });
+  await recordQuiz(dir, { concept: "JWT", correct: false, misconception: "thinks the token stores the password" });
+  const r = await logLearning(dir, { concept: "JWT", summary: "a signed pass the server can check" });
+  assert.equal(r.concept.depth, "how", "explaining again must not reset path progress");
+  assert.deepEqual(r.concept.misconceptions?.map((m) => m.text), ["thinks the token stores the password"]);
+});
+test("journal: misconceptions are tracked until fixed, and due ones come first", async () => {
+  const dir = tmp("misc");
+  await logLearning(dir, { concept: "Middleware", summary: "guard" });
+  await recordQuiz(dir, { concept: "Password hashing", correct: false, misconception: "thinks hashing saves space" });
+  await recordQuiz(dir, { concept: "Password hashing", correct: false, misconception: "Thinks hashing saves space " });
+  let p = await getProfile(dir);
+  assert.equal(p.openMisconceptions.length, 1, "the same idea (any case or spacing) is stored once");
+  const data = await loadConcepts(dir);
+  for (const c of Object.values(data.concepts)) c.nextReview = new Date(Date.now() - DAY).toISOString();
+  writeFileSync(path.join(dir, ".unblackbox", "concepts.json"), JSON.stringify(data));
+  p = await getProfile(dir);
+  assert.equal(p.dueForReview[0].name, "Password hashing", "a due concept with an open misconception is reviewed first");
+  assert.deepEqual(p.dueForReview[0].misconceptions, ["Thinks hashing saves space"], "the newest wording is kept");
+  const tb = await recordTeachback(dir, { concept: "Password hashing", explanation: "so a leaked database can't be read back", verdict: "solid", fixedMisconception: "thinks hashing saves space" });
+  assert.equal(tb.concept.misconceptions, undefined);
+  assert.equal((await getProfile(dir)).openMisconceptions.length, 0);
+  assert.match(readFileSync(path.join(dir, ".unblackbox", "journal.md"), "utf8"), /Misconception: thinks hashing saves space[\s\S]*Fixed: thinks hashing saves space/);
+});
+test("journal: confidence calibration", async () => {
+  const dir = tmp("calib");
+  assert.equal((await getProfile(dir)).calibration.tendency, "not enough data");
+  await recordQuiz(dir, { concept: "A", correct: false, confidence: 5 });
+  await recordQuiz(dir, { concept: "A", correct: true, confidence: 4 });
+  await recordQuiz(dir, { concept: "B", correct: true, confidence: 3 });
+  const r = await recordQuiz(dir, { concept: "B", correct: false, confidence: 4 });
+  assert.equal(r.calibration, "overconfident");
+  const p = await getProfile(dir);
+  assert.deepEqual([p.calibration.rated, p.calibration.confidentWrong, p.calibration.unsureRight], [4, 2, 0]);
+  await recordQuiz(dir, { concept: "C", correct: true });
+  assert.equal((await getProfile(dir)).calibration.rated, 4, "answers without a rating don't count");
+});

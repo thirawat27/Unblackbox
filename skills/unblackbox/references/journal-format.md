@@ -40,9 +40,13 @@ Entry kinds: `explained`, `quiz`, `note`, `level`.
       "nextReview": "2026-12-08T14:42:00Z",
       "correct": 1,
       "incorrect": 0,
-      "depth": "how"
+      "depth": "how",
+      "misconceptions": [
+        { "text": "thinks the guard only runs on the login page", "seen": "2026-12-05T14:42:00Z" }
+      ]
     }
   },
+  "calibration": { "rated": 6, "confidentWrong": 2, "unsureRight": 0 },
   "path": {
     "goal": "write and debug the shop's backend myself",
     "target": "L4",
@@ -61,7 +65,10 @@ Entry kinds: `explained`, `quiz`, `note`, `level`.
 - Quiz correct: mastery +1 (max 5). Incorrect: mastery −1 (min 0).
 - `nextReview` after a quiz = lastReviewed + interval by new mastery: 0→1 day, 1→2, 2→4, 3→7, 4→14, 5→30.
 - A concept is **due** when `nextReview` ≤ now.
-- `depth` (optional): the deepest stage of the depth ladder the learner has **passed a check** at: `what` → `how` → `why` → `transfer` → `make`. Only a passed check at that stage or deeper raises it; it never goes down.
+- `depth` (optional): the deepest stage of the depth ladder the learner has **passed a check** at: `what` → `how` → `why` → `transfer` → `make`. Only a passed check at that stage or deeper raises it; it never goes down. Explaining a concept again keeps its `depth` and `misconceptions`.
+- `misconceptions` (optional): wrong pictures the learner's answers revealed and that no later answer has shown to be fixed. Each is a short phrase plus when it was seen; the same phrase (ignoring case and spaces) is stored once, newest wording kept, at most 5 per concept. Remove one when an answer shows it is gone. Due concepts with an open misconception are reviewed first.
+- `calibration` (optional): counts over every answer that had a confidence rating 1 to 5: `rated`, `confidentWrong` (4 to 5 and wrong), `unsureRight` (1 to 2 and right). From 4 rated answers on, a quarter or more confident-wrong reads as *overconfident*; otherwise a quarter or more unsure-right reads as *underconfident*; otherwise *well calibrated*.
+- Quiz and teach-back journal entries may add lines `Confidence: 4/5`, `Misconception: <phrase>` and `Fixed: <phrase>`.
 
 ## Learning path
 

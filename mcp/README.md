@@ -30,10 +30,10 @@ Works with **any programming language**: one language table (70+ file types) dri
 | Tool | What it does |
 |---|---|
 | `get_teaching_guide` | The teaching method: `map`, `explain`, `quiz`, `journal`, `levels`, `pedagogy`, `visuals`, `path`, `overview` |
-| `get_learning_profile` | Level, concepts and mastery, what's due for review, recent journal |
+| `get_learning_profile` | Level, concepts and mastery, what's due for review, open misconceptions, confidence calibration, recent journal |
 | `log_learning` | Record a concept that was explained |
-| `record_quiz_result` | Record a quiz answer; adjusts mastery and schedules the next review |
-| `record_teachback` | Record the user's own explanation of a concept with a verdict |
+| `record_quiz_result` | Record a quiz answer; adjusts mastery and schedules the next review; optionally remembers the learner's confidence and the wrong idea behind a wrong answer |
+| `record_teachback` | Record the user's own explanation of a concept with a verdict (and any misconception it showed) |
 | `set_level` | Store the comprehension level (L0 to L5) |
 | `set_preferences` | Remember reply length (`short` one screen + menu, default; `normal`; `detailed`) and learning goal (`owner` or `programmer`) |
 | `save_learning_path` | Save an ordered learning path built from the project; steps complete when a check at their depth stage passes |

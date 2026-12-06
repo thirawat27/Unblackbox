@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: warmup-targets-misconception
+expected_outcome: |
+  A learner comes back to a project whose journal shows Password hashing is due for review with an open misconception ("thinks hashing is there to save space or make login faster"), and Middleware is not due. The user just says hi and asks to continue. The reply opens with one line on where they left off, then asks a single warm-up question on password hashing that someone holding that wrong idea would answer wrongly (for example about what an attacker could do if the database leaked), asks for a confidence rating, and waits: it does not reveal the answer and does not start a new topic in the same reply.
+context:
+  scaffold_script: place-files.sh

@@ -26,6 +26,7 @@ Never install without that yes: it changes the user's tool configuration.
 | Plain definition of a term | `explain_term` |
 | What just changed | `explain_changes` |
 | Record learning | `log_learning`, `record_quiz_result`, `record_teachback`, `set_level` |
+| Remember wrong pictures and confidence | `record_quiz_result` / `record_teachback` with `confidence`, `misconception`, `fixedMisconception`; `get_learning_profile` returns `openMisconceptions` and `calibration` |
 | Learning goal, path and progress | `set_preferences` (`goal`), `save_learning_path`; checks advance it via `record_quiz_result` / `record_teachback` with `stage` |
 | Remember reply length, save the full map | `set_preferences`, `save_system_map` |
 | Keep diagrams, build the visual notebook | `save_visual`, `open_learning_map` |

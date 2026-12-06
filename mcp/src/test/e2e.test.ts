@@ -93,6 +93,9 @@ test("end to end", async () => {
     }
     const guide = await client.callTool({ name: "get_teaching_guide", arguments: { mode: "quiz" } });
     assert.match((guide as any).content[0].text, /Question types/);
+    // a `##` section keeps its `###` subsections: the beginner rules must reach MCP-only clients
+    const mapGuide = (await client.callTool({ name: "get_teaching_guide", arguments: { mode: "map" } }) as any).content[0].text;
+    for (const h of ["Plain words first", "Systems first, files last", "Read the moment first"]) assert.ok(mapGuide.includes(h), `map guide includes ${h}`);
     const prompt = await client.getPrompt({ name: "tour", arguments: { path: dir } });
     assert.match((prompt.messages[0].content as any).text, /Follow one action/);
 

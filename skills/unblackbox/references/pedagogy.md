@@ -10,7 +10,7 @@ Teaching techniques with solid research behind them, translated into concrete mo
 5. Scaffolding and fading (ZPD)
 6. Retrieval practice, spacing, and confidence checks
 7. Bloom's levels for questions
-8. Feedback that moves learning forward
+8. Feedback that moves learning forward (and diagnosing misconceptions)
 9. Self-explanation and teach-back
 10. Mastery, elaboration, transfer: going deep
 11. Quick reference: which technique when
@@ -64,6 +64,7 @@ If they struggle, step one level of support back; if they breeze through, remove
 - **Spacing:** review a concept after 1, 2, 4, 7, 14, 30 days (the journal schedules this). Offer a 1-question warm-up on due concepts at the start of a session.
 - **Interleaving:** mix concepts in a quiz (auth + data + errors) rather than five questions on one idea.
 - **Confidence before answer (metacognition):** ask the user to rate each answer 1 to 5 for confidence. High confidence + wrong answer is the "illusion of understanding" the user is worried about, and it is the most valuable thing a quiz can reveal. Point it out kindly when it happens.
+- **Calibration over time:** one sure-but-wrong answer is a moment; a pattern is a habit. When the journal says the learner tends to be *overconfident*, use more predict questions and teach-backs, and ask them to point at the line that proves their answer. When they tend to be *underconfident* (right but unsure), tell them plainly what they got right: learners who distrust what they know don't use it, and they keep asking the AI for things they could judge themselves.
 
 ## 7. Bloom's levels for questions (revised taxonomy)
 
@@ -86,6 +87,17 @@ Good feedback answers three questions:
 - **Feed forward:** what next? (one concrete step: "read `middleware/auth.js`, it's 20 lines")
 Praise the reasoning, not the person. Never just say "wrong"; say what part of their mental model needs updating.
 
+### Diagnose the misconception behind a wrong answer
+
+Wrong answers are rarely random. Research on conceptual change (Posner et al.; Chi) shows that a learner with a wrong mental model keeps it, even after hearing the right answer, unless the wrong model is named and shown to fail. So for a wrong answer:
+1. **Ask what picture would produce this answer.** "Hashing makes passwords smaller" → they think hashing is compression. "The page checks the password" → they think the browser holds the member list.
+2. **Say it back, kindly, as a picture, not a fault:** "It sounds like you're picturing the browser keeping a copy of every password. In this app it never sees them."
+3. **Show where the picture breaks**, with the real code or a what-if: "If the browser had the list, anyone could open it with F12. Look: `src/routes/auth.js` compares the password on the server."
+4. **Give the right picture** with a new analogy, then a small check that the *old* picture would get wrong. Passing that check is the evidence the misconception is gone.
+5. **Record it** (`misconception` on `record_quiz_result` or `record_teachback`) and, once a later answer proves it fixed, record `fixedMisconception`. Open misconceptions come back first in the next warm-up, because every later idea built on a wrong one inherits the error.
+
+Common misconceptions in AI-built web apps, worth having ready: the frontend (page) is where data lives or rules are enforced; in a token-based app, being logged in is something the server remembers (it isn't: the browser shows its pass every time); saving and paying happen at the same moment; an error message on the page is the real error; environment variables are part of the code; deleting a file in the editor undoes what is already deployed.
+
 ## 9. Self-explanation and teach-back (Chi; Feynman)
 
 Explaining something in your own words reveals gaps that reading hides.
@@ -107,7 +119,10 @@ Short explanations and good diagrams build a first picture; they don't build a p
 | First tour of a project | Analogy → diagram → one concrete trace → name concepts (2, 3) |
 | About to explain anything | Ask one Predict question first (4) |
 | User says "I get it" | Teach-back or a single retrieval question (6, 9) |
-| User wrong but confident | Name the illusion gently, explain, re-ask a smaller question (6, 8) |
+| User wrong but confident | Name the illusion gently, name the wrong picture behind it, show where it breaks, re-ask a smaller question the old picture would fail (6, 8) |
+| Journal shows open misconceptions | Warm-up aimed at the wrong picture first, then the request (6, 8) |
+| Calibration says overconfident | More predict questions and teach-backs; ask "which line proves it?" (6, 9) |
+| User reports a bug they can't place | Debug together: symptom → which system → where the evidence was → fix → how to know it's fixed (4, 10) |
 | User overwhelmed | Cut to one concept, more scaffolding, multiple choice (1, 5) |
 | After a code change | Learning note = mini PRIMM: Check it yourself (Run), Try this (Modify) (4) |
 | Returning user | Warm-up on due concepts (6), then the next learning-path step (10) |

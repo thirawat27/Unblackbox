@@ -29,12 +29,15 @@ const server = new McpServer(
       "Log what you taught with log_learning and quiz outcomes with record_quiz_result. " +
       "To teach in depth: each concept climbs a ladder (what → how → why → transfer → make); end each step with one check question, wait for the answer, " +
       "record it with record_quiz_result and its stage, and move on only when it passes. Build a learning path from the project with save_learning_path; " +
-      "get_learning_profile returns its next step. Reply in the user's language.",
+      "get_learning_profile returns its next step. When an answer is wrong, name the wrong mental model behind it and pass it as misconception; " +
+      "pass the learner's confidence rating too, so calibration shows whether they tend to be overconfident. Reply in the user's language.",
   },
 );
 
 const pathArg = z.string().describe("Absolute path to the project root");
 const stageArg = z.enum(STAGES).optional().describe("Depth-ladder stage this check tested: what, how (mechanism in the real code), why (design and trade-offs), transfer (the general principle on a new case), make (they wrote or fixed code). A pass raises the concept's depth.");
+const misconceptionArg = z.string().optional().describe("The wrong mental model this answer revealed, in a short phrase, e.g. 'thinks the browser checks the password'. Stored on the concept until fixed; get_learning_profile lists open ones so the next warm-up can target them.");
+const fixedMisconceptionArg = z.string().optional().describe("An open misconception (same text as stored) that this answer shows is now fixed; removes it.");
 const json = (data: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] });
 const fail = (e: unknown) => ({ content: [{ type: "text" as const, text: `Error: ${e instanceof Error ? e.message : String(e)}` }], isError: true });
 const ro = { readOnlyHint: true } as const;
@@ -42,7 +45,7 @@ const wrap = <T,>(fn: () => Promise<T>) => fn().then(json, fail);
 
 server.registerTool("get_teaching_guide", {
   title: "Get teaching guide",
-  description: "Returns Unblackbox's teaching method for a mode: 'map' (explain a system), 'explain' (explain code changes), 'quiz', 'journal', 'levels' (comprehension scale L0-L5), 'pedagogy' (learning-science principles), 'visuals' (which diagram for which idea), or 'overview' (everything). Read it before teaching so explanations follow the method.",
+  description: "Returns Unblackbox's teaching method for a mode: 'map' (explain a system), 'explain' (explain code changes), 'quiz', 'journal', 'levels' (comprehension scale L0-L5), 'pedagogy' (learning-science principles), 'visuals' (which diagram for which idea), 'path' (teaching in depth and learning paths), or 'overview' (everything). Read it before teaching so explanations follow the method.",
   inputSchema: { mode: z.enum(["overview", "map", "explain", "quiz", "journal", "levels", "pedagogy", "visuals", "path"]) },
   annotations: { readOnlyHint: true },
 }, async ({ mode }) => ({ content: [{ type: "text", text: getGuide(mode as Mode) }] }));
@@ -74,7 +77,7 @@ server.registerTool("explain_changes", {
 
 server.registerTool("get_learning_profile", {
   title: "Get learning profile",
-  description: "Reads the project's learning journal (.unblackbox/): current comprehension level, preferred detail (short/normal/detailed; short is the default), concepts learned with mastery 0-5, concepts due for review (spaced repetition), weakest concepts, and recent journal entries. Call at the start of a learning session.",
+  description: "Reads the project's learning journal (.unblackbox/): current comprehension level, preferred detail (short/normal/detailed; short is the default), concepts learned with mastery 0-5, concepts due for review (spaced repetition; concepts with an open misconception first), open misconceptions, confidence calibration, the learning goal and path, and recent journal entries. Call at the start of a learning session.",
   inputSchema: { path: pathArg },
   annotations: { readOnlyHint: true },
 }, async ({ path }) => {
@@ -97,7 +100,7 @@ server.registerTool("log_learning", {
 
 server.registerTool("record_quiz_result", {
   title: "Record quiz result",
-  description: "Records whether the user answered a quiz or check question about a concept correctly. Adjusts mastery (+1 / -1, range 0-5) and schedules the next review (1, 2, 4, 7, 14, 30 days by mastery). With stage, a correct answer also raises how deep the learner has gone on this concept and advances the learning path. Call once per question after grading.",
+  description: "Records whether the user answered a quiz or check question about a concept correctly. Adjusts mastery (+1 / -1, range 0-5) and schedules the next review (1, 2, 4, 7, 14, 30 days by mastery). With stage, a correct answer also raises how deep the learner has gone on this concept and advances the learning path. With confidence, tracks whether the learner's confidence matches their answers (returned as calibration: overconfident / underconfident / well calibrated). With misconception, remembers the wrong mental model the answer revealed so the next warm-up can target it; pass fixedMisconception (the same text) once a later answer shows it is gone. Call once per question after grading.",
   inputSchema: {
     path: pathArg,
     concept: z.string().min(1),
@@ -105,6 +108,9 @@ server.registerTool("record_quiz_result", {
     question: z.string().optional(),
     note: z.string().optional().describe("What they got right or missed"),
     stage: stageArg,
+    confidence: z.number().int().min(1).max(5).optional().describe("The learner's own confidence rating for this answer, 1-5"),
+    misconception: misconceptionArg,
+    fixedMisconception: fixedMisconceptionArg,
   },
 }, async (args) => {
   try { const r = await recordQuiz(args.path, args); await buildLearningMap(args.path); return json(r); } catch (e) { return fail(e); }
@@ -236,6 +242,7 @@ server.registerTool("record_teachback", {
   inputSchema: {
     path: pathArg, concept: z.string().min(1), explanation: z.string().min(1).describe("The user's own words"),
     verdict: z.enum(["solid", "partial", "misconception"]), feedback: z.string().optional(), stage: stageArg,
+    misconception: misconceptionArg, fixedMisconception: fixedMisconceptionArg,
   },
 }, async (args) => wrap(async () => { const r = await recordTeachback(args.path, args); await buildLearningMap(args.path); return r; }));
 
@@ -282,7 +289,7 @@ server.registerPrompt("review", {
   description: "Summarise the learning journal and suggest what to study next",
   argsSchema: { path: z.string().describe("Project root") },
 }, ({ path }) => promptText("journal",
-  `Summarise what I've learned about ${path} from get_learning_profile: level, strong and weak concepts, what's due for review, and the single best next step. Offer a 1-question warm-up on a due concept.`));
+  `Summarise what I've learned about ${path} from get_learning_profile: level, strong and weak concepts, what's due for review, and the single best next step. Offer a 1-question warm-up on a due concept; if it has an open misconception, aim the question at that wrong idea.`));
 
 server.registerPrompt("learn", {
   title: "Learn this codebase in depth",

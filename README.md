@@ -16,8 +16,8 @@ Use either one alone, or both together for the best results.
 ## What it does
 
 1. **System map.** A plain-language tour of *your* project: an analogy, an architecture diagram, one real user action traced step by step through the actual files, the data model, "where do I change X / where do I look when Y breaks", how to run, debug and release it, and the danger zones.
-2. **Explain-as-you-go.** After the AI changes code, a short *Learning note*: what changed, why, one concept worth learning, how to check it yourself, and a small change to try.
-3. **Quizzes.** 3 to 5 questions about your own code (explain, locate, trace, predict, debug, trade-off) with confidence ratings, which catch the "I thought I understood it" illusion.
+2. **Explain-as-you-go.** After the AI changes code, a short *Learning note*: what changed, why, one concept worth learning, how to check it yourself, and a small change to try. When something breaks, it debugs *with* you: what the error means, which system it came from, where the real error message was, how to tell it's really fixed, and how to describe it to an AI next time.
+3. **Quizzes.** 3 to 5 questions about your own code (explain, locate, trace, predict, debug, trade-off) with confidence ratings, which catch the "I thought I understood it" illusion. A wrong answer is treated as a clue: it names the wrong idea behind it, teaches against that idea, and brings it back in a later warm-up until it's gone.
 4. **Short by default.** Each answer teaches one main idea in about a minute of reading, in plain words with every technical term explained, and ends with a numbered menu of what to open next; the full map is saved to `.unblackbox/SYSTEM_MAP.md`. Say "more detail" or "shorter" and it remembers.
 5. **Learn in depth, not just the gist.** Want to become able to write the code yourself? Each idea goes down a ladder, *what* it does → *how* the real code does it → *why* it was built that way → the general principle → *you write it*, and every step ends with one check question: you move on only when you pass. A learning path built from your project continues where you stopped last time (`.unblackbox/LEARNING_PATH.md`).
 6. **Learning journal.** `.unblackbox/` in your project remembers what you learned, schedules reviews (spaced repetition) and builds a visual notebook, `learning-map.html`, with all your diagrams and concepts.
@@ -34,7 +34,7 @@ Unblackbox tells you where you are and teaches toward the next level. See [compr
 
 Cognitive load theory, dual coding (words and diagrams), PRIMM (Predict, Run, Investigate, Modify, Make), scaffolding and fading, mastery learning, elaboration and transfer, retrieval practice with spacing, Bloom's taxonomy, and teach-back. See [pedagogy.md](skills/unblackbox/references/pedagogy.md).
 
-It replies in your language. Thai and English were both tested.
+It reads the moment: a full lesson when you're learning, a quick fix first when something is on fire, and a straight answer with no lesson when you're an experienced developer who just wants a fact. It replies in your language. Thai and English were both tested.
 
 ## Install
 
@@ -87,6 +87,8 @@ skills/unblackbox/   the agent skill (SKILL.md + references)
 mcp/                 the MCP server (TypeScript)
 examples/shop-app/   sample "vibe-coded" app used in tests
 evals/unblackbox/    test cases for the skill (`node evals/check.mjs` checks them)
+evals/trigger-queries.json   should / shouldn't trigger queries for tuning the skill description
+evals/benchmark-report.mjs   readable benchmark.md from a skill-creator benchmark.json
 ```
 
 ## License

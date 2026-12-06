@@ -41,18 +41,19 @@ Then stop. Do not include answers or hints that give them away.
 ## Grading
 
 For each answer:
-- ✅ / 🟡 / ❌ with one line on what was right. If confidence was 4 to 5 and the answer was wrong, say so gently: this is the illusion of understanding, and catching it is a win.
-- The correct explanation, pointing at the code (`file:line`).
-- For ❌ or "don't know": a smaller follow-up question on the same concept is often better than a long explanation.
+- ✅ / 🟡 / ❌ with one line on what was right. If confidence was 4 to 5 and the answer was wrong, say so gently: this is the illusion of understanding, and catching it is a win. If confidence was 1 to 2 and the answer was right, say that too: they know more than they think.
+- For 🟡 / ❌, **name the wrong picture behind the answer** before correcting it ("it sounds like you're picturing the page checking the password itself"). A wrong answer that is only corrected, not diagnosed, tends to come back. `pedagogy.md` §8 has the steps and common misconceptions.
+- The correct explanation, pointing at the code (`file:line` from L3 up; the system and part for beginners).
+- For ❌ or "don't know": a smaller follow-up question on the same concept, one the wrong picture would get wrong, is better than a long explanation.
 
 End with:
 - Score and the updated comprehension level estimate.
 - The weakest concept and one concrete way to study it (read this function, try this change, trace this flow).
-- Journal update: `record_quiz_result` per concept (or edit `concepts.json`).
+- Journal update: `record_quiz_result` per question with `confidence` and, for a wrong answer, `misconception` (a short phrase for the wrong picture). When an answer shows an earlier misconception is gone, pass it as `fixedMisconception`. Without the MCP, edit `concepts.json` as `journal-format.md` describes.
 
 ## Picking topics
 
-Prefer, in order: concepts due for review in the journal; what was just built or changed; danger zones; the flow they use most. Avoid trivia (exact variable names, line counts).
+Prefer, in order: concepts with an open misconception; concepts due for review; what was just built or changed; risky spots (login, money, stored data); the flow they use most. Avoid trivia (exact variable names, line counts). A question aimed at a misconception should be one the wrong picture answers wrongly, e.g. for "thinks the page checks the password": "If someone opened the page's code with F12, could they see other customers' passwords? Why?"
 
 ## Checks on a learning path
 
