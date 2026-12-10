@@ -15,6 +15,15 @@ export async function git(cwd: string, args: string[]): Promise<string> {
   return stdout;
 }
 
+/** Files git tracks or would track: the owner's own code, without ignored folders and downloaded projects.
+ *  null when the folder is not in a git repository, or git ignores all of it. */
+export async function ownFiles(cwd: string): Promise<Set<string> | null> {
+  try {
+    const list = (await git(cwd, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"])).split("\0").filter(Boolean);
+    return list.length ? new Set(list) : null;
+  } catch { return null; }
+}
+
 /** Turns a commit, branch or tag into its commit hash. Passing the raw text to git diff would let a value such as
  *  "--output=file" act as an option and overwrite that file. */
 async function resolveCommit(cwd: string, ref: string): Promise<string> {

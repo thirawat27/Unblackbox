@@ -1,7 +1,9 @@
 // Copyright (c) 2026 Thirawat Sinlapasomsak. All rights reserved.
 // Part of Unblackbox. Licensed under the Unblackbox Personal Use License (see LICENSE).
+import { createHash } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { safeProjectFile } from "./paths.js";
 import { backupIfBroken, writeAtomic } from "./store.js";
 
 export interface Concept {
@@ -18,6 +20,8 @@ export interface Concept {
   depth?: Stage;
   /** Wrong mental models seen in this learner's answers and not yet shown to be fixed, e.g. "thinks the browser checks the password". */
   misconceptions?: Misconception[];
+  /** Fingerprint of each file when the learner last proved or was shown this, to notice when the AI has changed it since. */
+  seenFiles?: Record<string, string>;
 }
 
 export interface Misconception { text: string; seen: string }
@@ -60,6 +64,26 @@ export function conceptKey(name: string): string {
 
 function addDays(iso: string, days: number): string {
   return new Date(new Date(iso).getTime() + days * 86_400_000).toISOString();
+}
+
+/** Short hash of a project file's text; line endings don't count. null if it is gone or outside the project. */
+async function fingerprint(root: string, file: string): Promise<string | null> {
+  try { return createHash("sha256").update((await fs.readFile(await safeProjectFile(root, file), "utf8")).replace(/\r\n/g, "\n")).digest("hex").slice(0, 12); } catch { return null; }
+}
+const bare = (file: string) => file.replace(/\\/g, "/").replace(/^\.\//, "").replace(/:\d+(-\d+)?$/, "");
+
+/** Remembers how the concept's files look now: call when the learner has just seen or proved it. */
+async function rememberFiles(root: string, c: Concept) {
+  const seen: Record<string, string> = {};
+  for (const f of new Set(c.files.map(bare))) { const h = await fingerprint(root, f); if (h) seen[f] = h; }
+  if (Object.keys(seen).length) c.seenFiles = seen; else delete c.seenFiles;
+}
+
+/** Files of a concept whose text changed (or that were removed) since the learner last saw it. */
+export async function staleFiles(root: string, c: Concept): Promise<string[]> {
+  const out: string[] = [];
+  for (const [f, hash] of Object.entries(c.seenFiles ?? {})) if (await fingerprint(root, f) !== hash) out.push(f);
+  return out;
 }
 
 function dirOf(root: string) { return path.join(path.resolve(root), ".unblackbox"); }
@@ -112,7 +136,7 @@ export async function logLearning(root: string, input: { concept: string; summar
     // Keep what earlier checks proved (depth, open misconceptions): explaining a concept again must not erase progress.
     ...prev,
     name: input.concept,
-    summary: input.summary,
+    summary: (input.kind === "note" && data.concepts[key]?.summary) || input.summary, // a note goes to the journal, it never replaces the explanation
     files: [...new Set([...(prev?.files ?? []), ...(input.files ?? [])])],
     mastery: prev?.mastery ?? 0,
     firstSeen: prev?.firstSeen ?? now,
@@ -121,6 +145,8 @@ export async function logLearning(root: string, input: { concept: string; summar
     correct: prev?.correct ?? 0,
     incorrect: prev?.incorrect ?? 0,
   };
+  // a note adds a remark; only an explanation means they have seen the code as it is now
+  if (input.kind !== "note") await rememberFiles(root, data.concepts[key]);
   await saveConcepts(root, data);
   const filesLine = input.files?.length ? `\nFiles: ${input.files.map((f) => "`" + f + "`").join(", ")}` : "";
   await appendJournal(root, `${input.kind ?? "explained"} · ${input.concept}`, input.summary + filesLine);
@@ -170,6 +196,7 @@ export async function recordQuiz(root: string, input: { concept: string; correct
   if (input.correct && rank(input.stage) > rank(c.depth)) c.depth = input.stage;
   updateMisconceptions(c, now, input.misconception, input.fixedMisconception);
   updateCalibration(data, input.correct, input.confidence);
+  if (input.correct && !c.seenFiles) await rememberFiles(root, c);
   data.concepts[key] = c;
   await saveConcepts(root, data);
   const body = [
@@ -292,7 +319,7 @@ export async function recordTeachback(root: string, input: { concept: string; ex
   const c: Concept = data.concepts[key] ?? { name: input.concept, summary: "", files: [], mastery: 0, firstSeen: now, lastReviewed: now, nextReview: now, correct: 0, incorrect: 0 };
   const delta = input.verdict === "solid" ? 1 : input.verdict === "misconception" ? -1 : 0;
   c.mastery = Math.max(0, Math.min(5, c.mastery + delta));
-  if (input.verdict === "solid") { c.correct++; c.summary = `(in my words) ${input.explanation}`; }
+  if (input.verdict === "solid") { c.correct++; c.summary = `(in my words) ${input.explanation}`; if (!c.seenFiles) await rememberFiles(root, c); }
   if (input.verdict === "misconception") c.incorrect++;
   c.lastReviewed = now;
   c.nextReview = addDays(now, input.verdict === "solid" ? INTERVAL_DAYS[c.mastery] : 1);

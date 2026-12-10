@@ -88,7 +88,7 @@ for (const ref of new Set([...skillMd.matchAll(/references\/([\w-]+\.md)/g)].map
 }
 const indexTs = read(path.join(repo, "mcp", "src", "index.ts"));
 const tools = new Set([...indexTs.matchAll(/registerTool\("([a-z_]+)"/g)].map((m) => m[1]));
-const toolLike = /`((?:get|set|save|find|record|log|explain|list|scan|outline|export|open|reading|git|dependency)_[a-z_]+)`/g;
+const toolLike = /`((?:start|follow|get|set|save|find|record|log|explain|list|scan|outline|export|open|reading|git|dependency)_[a-z_]+)`/g;
 for (const [name, text] of docs) {
   for (const m of text.matchAll(toolLike)) if (!tools.has(m[1])) fail(name, `mentions MCP tool \`${m[1]}\`, which mcp/src/index.ts does not register`);
 }

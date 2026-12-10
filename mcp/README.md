@@ -4,9 +4,19 @@ An MCP server that helps people who build software with AI understand the system
 
 Part of [Unblackbox](../README.md). It pairs with the Unblackbox agent skill, but works on its own too.
 
-## Tools (24)
+## Tools (27)
 
 Works with **any programming language**: one language table (70+ file types) drives definitions, imports, entry points, env vars and risks, instead of per-language special cases.
+
+### Start here
+
+| Tool | What it returns |
+|---|---|
+| `start_here` | **One call to begin.** The app as a few plain-named systems (members, products, orders, payments...), how they connect, how well the user understands each one, which ones changed since they learned them, server actions no page uses yet, and the best next step with a short menu |
+| `follow_action` | One thing a person does ("place an order"), followed from the click to the answer across every file: login check, data read and saved, outside services, each place it can stop with the message people see, and a standard flowchart (English or Thai labels) with what each symbol means |
+| `save_systems` | Remembers the systems once the code has been read: confirmed names (in the user's words) and groupings go to `.unblackbox/systems.json` and replace the guesses in every tool and later session |
+
+`start_here` and `follow_action` say what they are unsure about instead of hiding it: each system is `checked`, `likely` (two or more clues agree) or a `guess`, with the reason and the files to read first; a followed action lists the exact lines it could not follow with certainty. They are a head start for reading the code, not a replacement. In a git repository only the project's own files count, not ignored or downloaded ones.
 
 ### Understand the project
 
@@ -39,7 +49,7 @@ Works with **any programming language**: one language table (70+ file types) dri
 | `save_learning_path` | Save an ordered learning path built from the project; steps complete when a check at their depth stage passes |
 | `save_system_map` | Save the full system map to `.unblackbox/SYSTEM_MAP.md` so the chat reply stays short |
 | `save_visual` | Save a Mermaid diagram into the visual notebook |
-| `open_learning_map` | Rebuild `.unblackbox/learning-map.html` and return its path |
+| `open_learning_map` | Rebuild `.unblackbox/learning-map.html` (progress per system, recall cards, diagrams; in Thai when the notes are in Thai) and return its path |
 | `export_study_guide` | Compile everything into `.unblackbox/STUDY_GUIDE.md` |
 
 ### Prompts

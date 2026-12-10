@@ -11,6 +11,9 @@ import { dependencyGraph, explainDependencies, findRisks, findRoutes, findSymbol
 import { explainTerm } from "./glossary.js";
 import { getGuide, type Mode } from "./guide.js";
 import { withLock } from "./store.js";
+import { followAction } from "./follow.js";
+import { startHere } from "./start.js";
+import { saveSystems } from "./systems.js";
 import { buildLearningMap, saveVisual } from "./visuals.js";
 import { readFileSync } from "node:fs";
 
@@ -23,9 +26,12 @@ const server = new McpServer(
     instructions:
       "Unblackbox helps people who build software with AI actually understand their system. " +
       "Use it when the user doesn't understand their code, wants a project tour, asks what changed, wants a quiz, or wants to track learning. " +
-      "Workflow: call get_learning_profile first (what they already know), get_teaching_guide for the mode's method, " +
-      "scan_project / explain_changes for facts, then read the key files yourself and teach with their real code. " +
-      "Drill down with find_routes, outline_file, find_symbol, dependency_graph, list_env_vars, explain_dependencies, find_risks, git_history and reading_order; " +
+      "Workflow: call start_here first. It returns the app as a few systems (members, orders, payments...), how well the user understands each one, what changed since they learned it, and the best next step. " +
+      "Each system says how sure that is: read what checkFirst points at, then call save_systems so the right names are remembered. " +
+      "To explain what happens when someone does something, call follow_action: it lists every step in order across files, and in check the lines it was not certain about. " +
+      "get_teaching_guide gives the method for a mode. Read the key files yourself and teach with their real code. " +
+      "Explain systems first and files last, one idea per reply, and end with a short numbered menu so the user can answer with a number or just 'next'. " +
+      "Drill down with scan_project, explain_changes, find_routes, outline_file, find_symbol, dependency_graph, list_env_vars, explain_dependencies, find_risks, git_history and reading_order; " +
       "define jargon with explain_term; save diagrams with save_visual. " +
       "Log what you taught with log_learning and quiz outcomes with record_quiz_result. " +
       "To teach in depth: each concept climbs a ladder (what → how → why → transfer → make); end each step with one check question, wait for the answer, " +
@@ -36,6 +42,7 @@ const server = new McpServer(
 );
 
 const pathArg = z.string().describe("Absolute path to the project root");
+const languageArg = z.enum(["en", "th"]).optional().describe("Language of the flowchart labels: th when the user writes Thai (default en)");
 const stageArg = z.enum(STAGES).optional().describe("Depth-ladder stage this check tested: what, how (mechanism in the real code), why (design and trade-offs), transfer (the general principle on a new case), make (they wrote or fixed code). A pass raises the concept's depth.");
 const misconceptionArg = z.string().optional().describe("The wrong mental model this answer revealed, in a short phrase, e.g. 'thinks the browser checks the password'. Stored on the concept until fixed; get_learning_profile lists open ones so the next warm-up can target them.");
 const fixedMisconceptionArg = z.string().optional().describe("An open misconception (same text as stored) that this answer shows is now fixed; removes it.");
@@ -58,6 +65,34 @@ const REPLACE = { readOnlyHint: false, destructiveHint: true, idempotentHint: tr
 const wrap = <T,>(fn: () => Promise<T>) => fn().then(json, fail);
 /** For tools that write: one at a time per project, then the learning map is rebuilt. */
 const record = <T,>(root: string, fn: () => Promise<T>) => wrap(() => withLock(root, async () => { const r = await fn(); await buildLearningMap(root); return r; }));
+
+server.registerTool("start_here", {
+  title: "Start here: the app as systems, and what to learn next",
+  description: "Call this first in any session about understanding a project. One call returns: the app as a few plain-named systems (members, products, orders, payments...) with what each does, keeps and asks the others for; a simple flowchart of them; how well the user understands each one (new / seen / understood / recheck); how sure each system is, why, and which files to check first; which systems changed since the user learned them; and the single best next step plus a short menu. Replaces calling get_learning_profile and scan_project separately to begin.",
+  inputSchema: { path: pathArg, language: languageArg }, annotations: READ,
+}, async ({ path, language }) => wrap(() => startHere(path, language)));
+
+server.registerTool("follow_action", {
+  title: "Follow one action from click to result",
+  description: "Follows one thing a person does through the whole codebase, in the order it runs: the page that sends it, the login check, the code that handles it, the data it reads and saves, outside services it calls, and every place it can stop with the message the person would see. Returns steps with system and file:line, a standard flowchart (start, steps, yes/no checks, saved data, end), what can go wrong, a warning when data is saved before an outside service answers, and check: the exact lines it could not follow with certainty. Use it for 'what happens when I click X', 'how does login work', and to find which system an error message comes from. Without action, lists the actions it found.",
+  inputSchema: { path: pathArg, action: z.string().optional().describe("'POST /api/orders', plain English words such as 'place an order' or 'login', or a function name for apps without web addresses"), language: languageArg }, annotations: READ,
+}, async ({ path, action, language }) => wrap(() => followAction(path, action, language)));
+
+server.registerTool("save_systems", {
+  title: "Remember the right systems",
+  description: "Call this once you have read the code and know what the app's systems really are. Keeps the confirmed names, jobs and groupings in .unblackbox/systems.json, so start_here, follow_action and the learning map use them from then on instead of guessing, and point out files that appear later. Use the user's own words for names. Only list what you confirmed: to confirm or rename one, pass was with the name start_here gave; list files only to move files or folders into it. Entries with the same system are updated; systems you leave out stay as they are.",
+  inputSchema: {
+    path: pathArg,
+    systems: z.array(z.object({
+      name: z.string().min(1).describe("The name to use from now on, in the user's language, e.g. 'Orders' or 'คำสั่งซื้อ'"),
+      was: z.string().optional().describe("The name start_here gave this system, when confirming or renaming it"),
+      does: z.string().optional().describe("What it does for people, in one plain line"),
+      files: z.array(z.string()).optional().describe("Files or folders to move into this system, relative to the project root. Needed for a system start_here did not find"),
+      behindTheScenes: z.boolean().optional().describe("true for set-up, database or helper code that users never notice; it is left out of the progress count"),
+    })).min(1).max(20),
+  },
+  annotations: REPLACE,
+}, async ({ path, systems }) => record(path, () => saveSystems(path, systems)));
 
 server.registerTool("get_teaching_guide", {
   title: "Get teaching guide",
@@ -172,7 +207,7 @@ server.registerTool("save_system_map", {
 
 server.registerTool("save_visual", {
   title: "Save a diagram to the learning map",
-  description: "Saves a Mermaid diagram (system map, request sequence, ER/data model, state machine, concept map...) with a one-line caption into .unblackbox/visuals.json and rebuilds .unblackbox/learning-map.html, a visual notebook the user can open in a browser (diagrams + concepts with mastery + journal). Same title replaces the old version. Use it for every diagram worth keeping.",
+  description: "Saves a Mermaid diagram (flowchart of the app or of one action, ER/data model, state machine, concept map...) with a one-line caption into .unblackbox/visuals.json and rebuilds .unblackbox/learning-map.html, a visual notebook the user can open in a browser (diagrams + concepts with mastery + journal). Same title replaces the old version. Use it for every diagram worth keeping.",
   inputSchema: {
     path: pathArg,
     title: z.string().min(1).describe("e.g. 'System overview' or 'Checkout flow'"),
@@ -282,7 +317,7 @@ server.registerPrompt("tour", {
   description: "Build a system map of the project, tuned to the user's level",
   argsSchema: { path: z.string().describe("Project root"), focus: z.string().optional().describe("Area or feature to focus on") },
 }, ({ path, focus }) => promptText("map",
-  `Explain how the project at ${path} works${focus ? `, focusing on: ${focus}` : ""}. Start with get_learning_profile and scan_project, read the key files, trace one real flow, then log the concepts you taught.`));
+  `Explain how the project at ${path} works${focus ? `, focusing on: ${focus}` : ""}. Start with start_here, read the key files, trace one real flow with follow_action, then log the concepts you taught.`));
 
 server.registerPrompt("explain-changes", {
   title: "Explain what just changed",
@@ -310,6 +345,6 @@ server.registerPrompt("learn", {
   description: "Follow (or build) a learning path through the project: one step deeper at a time, with a check before moving on",
   argsSchema: { path: z.string().describe("Project root"), goal: z.string().optional().describe("What you want to be able to do") },
 }, ({ path, goal }) => promptText("path",
-  `Teach me the project at ${path} in depth${goal ? `; my goal: ${goal}` : ""}. Start with get_learning_profile. If there is no learning path yet, build one from the real code and save it with save_learning_path, then show it briefly. Then teach the next step only, end with its check question, and wait for my answer.`));
+  `Teach me the project at ${path} in depth${goal ? `; my goal: ${goal}` : ""}. Start with start_here. If there is no learning path yet, build one from the real code and save it with save_learning_path, then show it briefly. Then teach the next step only, end with its check question, and wait for my answer.`));
 
 await server.connect(new StdioServerTransport());

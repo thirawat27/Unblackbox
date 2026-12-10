@@ -24,7 +24,7 @@ The Unblackbox MCP helps: `scan_project` (stack, scripts, entry points, import g
 (3 to 6, in the order a customer meets them)
 
 ```mermaid
-flowchart LR
+flowchart TD
   ...the systems as boxes, arrows labelled with what they pass...
 ```
 <one line on how to read it, naming the system in the middle>
@@ -39,7 +39,7 @@ flowchart LR
 **Guess first:** <one question (optional)>
 
 📄 Full map saved to `.unblackbox/SYSTEM_MAP.md`
-**Open next:** ① open up <system A> ② open up <system B> ③ follow one purchase start to end ④ how to start it / what to do when it breaks ⑤ risky spots ⑥ quiz me
+**Open next:** ① follow one purchase start to end (my suggestion) ② open up <system A> ③ how to start it / what to do when it breaks ④ risky or unfinished spots
 ```
 
 Keep this to about 15 to 25 lines (a minute to read). For L0 to L2, every label above is in everyday words: diagram boxes are systems ("Members", "Orders"), never file names; the table rows are things the user would notice ("customers can't log in"), and errors are described by what they see ("a message saying you're not logged in") with the code (`401`) in brackets. The template headings ("Predict", "Danger zones", "Trace") are for you; write them in plain words in the user's language.
@@ -76,7 +76,7 @@ Everything below is the full map: it goes into `.unblackbox/SYSTEM_MAP.md` for `
 With detail `normal` or `detailed`, the full map goes in the chat (with `short` it goes to `.unblackbox/SYSTEM_MAP.md`). Its core pieces, in order:
 1. **One-paragraph summary** a non-programmer could follow, followed by **the systems**: each one's job, its parts and what it connects to (see "Systems first, files last"). For L0 to L1, build it on an everyday analogy (shop front / back office / ledger).
 2. **Architecture diagram** (Mermaid `flowchart`, 4 to 9 boxes) of the systems and what they pass to each other, plus one line on how to read it. File names on boxes only at L3+.
-3. **Trace one real flow as a numbered sequence diagram**, then walk through the numbers in text, saying which system acts at each step: "Step 3: the order system asks the member system whether the pass is real (`middleware/auth.js`)". This is the most valuable part; mental models form around concrete paths, not around boxes.
+3. **Trace one real flow as a standard flowchart** (shapes in `visuals.md`), then walk through it as numbered steps in text, saying which system acts at each step: "Step 3: the order system asks the member system whether the pass is real (`middleware/auth.js`)". This is the most valuable part; mental models form around concrete paths, not around boxes.
 4. **Data model** as an ER diagram when the app stores data (`scan_project` generates it), with one sentence per table.
 5. **"Where do I change...? / If X breaks, look at..." table**: the 4 to 6 most likely changes or failures mapped to files. Owners need this most, so keep it even for L0 to L1 (short is fine).
 6. **Run, debug, release**: the owner's operating manual, taken from real files (README, package scripts, Makefile/justfile, `scripts/`, CI workflows, Dockerfile, env vars, git tags):
@@ -109,7 +109,7 @@ Scale depth to the comprehension level and the project size. For L0 to L1, keep 
 
 ## The big picture
 ```mermaid
-flowchart LR
+flowchart TD
   M[Members] -->|"is this person logged in?"| O[Orders]
   P[Products] -->|"is there stock? take 1 off"| O
   O -->|"charge this amount"| Pay[Payments]
@@ -118,17 +118,12 @@ flowchart LR
 
 ## Follow one action: "<the action>"
 ```mermaid
-sequenceDiagram
-  autonumber
-  actor U as User
-  participant P as cart/page.tsx
-  participant A as api/orders/route.ts
-  participant DB as Prisma DB
-  U->>P: click Checkout
-  P->>A: POST /api/orders
-  A->>A: check session (lib/auth.ts)
-  A->>DB: order.create
-  A-->>P: order id → redirect
+flowchart TD
+  A(["Customer clicks Checkout"]) --> B["Cart page sends the order"]
+  B --> C{"Members: logged in?"}
+  C -->|Yes| D[("Orders: save the order")]
+  C -->|No| X["Stops: please log in"]
+  D --> E(["Customer sees the new order"])
 ```
 1. The customer clicks **Checkout**; the cart page sends the order to the order system (`src/app/cart/page.tsx`).
 2. The order system asks the member system: "is this person logged in?" (`lib/auth.ts`). No → the customer sees "please log in" (a *401*).
@@ -196,7 +191,7 @@ Debug switches: `DEBUG=app:*` (verbose logs), `LOG_LEVEL=debug`.
 
 ## Scaling
 
-- **L0 to L1 or a tiny project:** analogy-based summary, the systems with their parts and connections, a diagram of the systems, one flow as a sequence diagram, a data model if the app stores data, a short where-to-look table, danger zones. Offer concepts as the next step.
+- **L0 to L1 or a tiny project:** analogy-based summary, the systems with their parts and connections, a diagram of the systems, one flow as a flowchart, a data model if the app stores data, a short where-to-look table, danger zones. Offer concepts as the next step.
 - **Large repo:** map the top level in one diagram (every major part in one line), go deep on the area the user cares about, and still give the full run/debug/release section for the whole system. Say which areas you did not cover.
 - **Monorepo / multiple services:** one box per service in the big picture, and trace a flow that crosses services.
 

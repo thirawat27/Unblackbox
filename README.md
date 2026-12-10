@@ -11,9 +11,19 @@ Unblackbox puts the learning back, in small doses, without slowing you down. It 
 | Part | Folder | Works with |
 |---|---|---|
 | **Agent skill** | [`skills/unblackbox`](skills/unblackbox/SKILL.md) | Claude Code, Codex, Cursor, OpenCode and other agents that support skills |
-| **MCP server** (24 tools) | [`mcp/`](mcp/README.md) | Any MCP client: Claude Desktop, Claude Code, Cursor, VS Code, Windsurf... |
+| **MCP server** (27 tools) | [`mcp/`](mcp/README.md) | Any MCP client: Claude Desktop, Claude Code, Cursor, VS Code, Windsurf... |
 
 Use either one alone, or both together for the best results.
+
+## How it feels to use
+
+You don't learn commands. Ask in your own words, then answer with a number, "next" or "huh?".
+
+- **Your app as systems, not files.** "Your shop has 5 systems: screens, members, products, orders, payments", with what each does and what it asks the others for.
+- **One action, start to end.** "What happens when a customer places an order?" becomes one short story across every file involved, including each place it can stop and the message the customer sees.
+- **You see how far you've come.** "You understand 2 of 5 systems", counted only when you pass a check.
+- **It knows what it is unsure about.** Names and steps it only guessed are checked in the code first, and the right answer is remembered for next time.
+- **It notices when the AI changes something you already learned**, and tells you what is different now.
 
 ## What it does
 
@@ -22,7 +32,7 @@ Use either one alone, or both together for the best results.
 3. **Quizzes.** 3 to 5 questions about your own code (explain, locate, trace, predict, debug, trade-off) with confidence ratings, which catch the "I thought I understood it" illusion. A wrong answer is treated as a clue: it names the wrong idea behind it, teaches against that idea, and brings it back in a later warm-up until it's gone.
 4. **Short by default.** Each answer teaches one main idea in about a minute of reading, in plain words with every technical term explained, and ends with a numbered menu of what to open next; the full map is saved to `.unblackbox/SYSTEM_MAP.md`. Say "more detail" or "shorter" and it remembers.
 5. **Learn in depth, not just the gist.** Want to become able to write the code yourself? Each idea goes down a ladder, *what* it does → *how* the real code does it → *why* it was built that way → the general principle → *you write it*, and every step ends with one check question: you move on only when you pass. A learning path built from your project continues where you stopped last time (`.unblackbox/LEARNING_PATH.md`).
-6. **Learning journal.** `.unblackbox/` in your project remembers what you learned, schedules reviews (spaced repetition) and builds a visual notebook, `learning-map.html`, with all your diagrams and concepts.
+6. **Learning journal.** `.unblackbox/` in your project remembers what you learned, schedules reviews (spaced repetition) and builds a visual notebook, `learning-map.html`, with your progress per system, recall cards, diagrams and concepts.
 
 ### Comprehension levels
 
@@ -77,6 +87,7 @@ Ask your agent, inside a project the AI built for you:
 - "I don't understand how this project works. Can you explain it?"
 - "What did you just change, and why?"
 - "Quiz me on how login works in this app."
+- "What happens when a customer clicks Pay?"
 - "What have I learned so far?"
 - "I want to be able to write this myself. Make me a learning plan."
 

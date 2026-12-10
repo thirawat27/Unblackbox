@@ -10,7 +10,7 @@ export type Mode = "overview" | "map" | "explain" | "quiz" | "journal" | "levels
 
 /** Headings of SKILL.md the guides are cut from. evals/check.mjs and the tests fail if one disappears from SKILL.md. */
 export const GUIDE_HEADINGS = [
-  "## Why this exists", "## Read the moment first", "## How people learn", "## Language and tone", "## Length: short first",
+  "## Why this exists", "## Read the moment first", "## How people learn", "## Language and tone", "## Length: short first", "## Make it effortless",
   "## First: gauge the comprehension level", "## Learning goal and depth",
   "### 1. System map", "### 2. Explain-as-you-go", "### 3. Quiz", "### 4. Learning journal", "### 5. Learning path",
 ] as const;
@@ -35,7 +35,7 @@ export function section(body: string, heading: string): string {
 
 export function getGuide(mode: Mode): string {
   const body = skillBody();
-  const core = ["## Why this exists", "## Read the moment first", "## Language and tone", "## Length: short first", "## First: gauge the comprehension level"]
+  const core = ["## Why this exists", "## Read the moment first", "## Language and tone", "## Length: short first", "## Make it effortless", "## First: gauge the comprehension level"]
     .map((h) => section(body, h)).join("\n\n");
   const learn = section(body, "## How people learn");
   switch (mode) {

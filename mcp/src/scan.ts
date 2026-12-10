@@ -133,7 +133,8 @@ function buildTree(files: FileInfo[], maxDepth: number): string {
   return lines.join("\n");
 }
 
-const JS_IMPORT_RE = /(?:import\s+(?:[^'"]*?\s+from\s+)?|export\s+[^'"]*?\s+from\s+|require\(\s*|import\(\s*)['"]([^'"]+)['"]/g;
+// Only the characters an import list can contain, so "export function ..." does not search the rest of the file for a "from".
+const JS_IMPORT_RE = /(?:import\s+(?:[\w$*{},\s]*?\s+from\s+)?|export\s+[\w$*{},\s]*?\s+from\s+|require\(\s*|import\(\s*)['"]([^'"]+)['"]/g;
 const PY_IMPORT_RE = /^\s*(?:from\s+(\.*[\w.]*)\s+import|import\s+([\w.]+))/gm;
 
 function resolveJs(fromFile: string, spec: string, fileSet: Set<string>, aliases: Array<[string, string]>): string | null {

@@ -1,6 +1,6 @@
 # The optional Unblackbox MCP server
 
-The skill works with plain file reading and `git`. If the Unblackbox MCP server is connected, its tools give faster, more reliable facts; still read the key code yourself before explaining it.
+The skill works with plain file reading and `git`. If the Unblackbox MCP server is connected, its tools give faster, more reliable facts; still read the key code yourself before explaining it. `start_here` and `follow_action` tell you where they are unsure: read `checkFirst` and `check` before explaining, then call `save_systems` so nobody has to check the same thing twice.
 
 **If its tools aren't available, offer to install it, once.** In the first Unblackbox session in a project, check whether tools like `scan_project` / `get_learning_profile` exist. If not, ask in one line (in the user's language), but not in the very first reply: that one should be pure learning. Ask at the end of the second reply or later, in plain words, e.g. "Want me to install a helper tool (the Unblackbox MCP server) that remembers what you've learned and draws a visual map of it? It runs only on your computer." Then:
 - **Yes** → run the install for the client you are running in, then tell them to start a new session (servers load at startup). Needs Node.js 20+ (`node -v`).
@@ -13,7 +13,10 @@ Never install without that yes: it changes the user's tool configuration.
 
 | Need | Tool |
 |---|---|
-| What the user already knows | `get_learning_profile` |
+| **Begin any session**: the app as systems, what they understand, what changed since, best next step | `start_here` |
+| What happens when someone clicks or sends something; which system an error comes from | `follow_action` |
+| Keep the right system names and groupings after reading the code | `save_systems` |
+| Everything recorded about the user | `get_learning_profile` |
 | Project overview, stack, ER diagram | `scan_project` |
 | Every endpoint, which need login | `find_routes` |
 | One file's contents and who uses it | `outline_file`, `dependency_graph` |

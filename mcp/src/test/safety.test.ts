@@ -40,7 +40,7 @@ function snapshot(dir: string) {
 
 test("every tool sets all four annotation hints, without contradictions", async () => {
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 24);
+  assert.equal(tools.length, 27);
   for (const t of tools) {
     const a = t.annotations ?? {};
     for (const h of ["readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"] as const) assert.equal(typeof a[h], "boolean", `${t.name}.${h}`);
@@ -56,10 +56,11 @@ test("read-only tools change nothing in the project, even with a broken journal 
   const extra: Record<string, Record<string, unknown>> = {
     get_teaching_guide: { mode: "map" }, explain_term: { term: "API" }, find_symbol: { name: "createOrder" },
     outline_file: { file: "src/server.js" }, dependency_graph: { file: "src/server.js" }, explain_changes: { base: "main" },
+    follow_action: { action: "place an order" },
   };
   const start = snapshot(dir);
   const readOnly = (await client.listTools()).tools.filter((t) => t.annotations?.readOnlyHint);
-  assert.equal(readOnly.length, 14);
+  assert.equal(readOnly.length, 16);
   for (const t of readOnly) {
     const r = await call(t.name, { path: dir, ...extra[t.name] });
     assert.equal(r.isError, false, `${t.name}: ${r.text.slice(0, 200)}`);

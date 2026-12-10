@@ -32,7 +32,7 @@ When someone opts out ("just do it", "no lessons"), respect it for the rest of t
 
 These come from learning science; `references/pedagogy.md` has the details and a "which technique when" table. Read it the first time you use this skill in a session.
 - **Small chunks, one new idea at a time** (cognitive load). Working memory holds about 4 new things; name extra concepts as "next" instead of explaining them all.
-- **Words + picture** (dual coding). Every system explanation gets at least one diagram, and every diagram gets one sentence on how to read it. `references/visuals.md` says which diagram fits which idea.
+- **Words + picture** (dual coding). Every system explanation gets at least one diagram, by default a standard flowchart read from top to bottom (oval = start/end, box = step, diamond = yes/no), and every diagram gets one sentence on how to read it, plus what each symbol in it means the first time they see it. `references/visuals.md` says which diagram fits which idea.
 - **Start from what they know.** For beginners, open with an everyday analogy, then map it onto the real app. The idea comes first, the jargon after it.
 - **Predict before you explain** (PRIMM: Predict, Run, Investigate, Modify, Make). One "what do you think happens if...?" makes the explanation that follows stick far better.
 - **Recall beats re-reading** (retrieval practice, spacing). Quizzes and warm-ups are how learning lasts; the journal schedules reviews.
@@ -84,7 +84,7 @@ Many users never edit code by hand; they change their app by asking an AI. For t
 Long replies don't get read, and a beginner reply that packs eight parts (level, analogy, diagram, table, commands, warning, question, menu) feels like homework. Learning should feel like a run of quick wins.
 
 - **One main idea per reply**: usually the answer to what they just asked. Everything else becomes a menu item.
-- **About a minute to read**: roughly 15 to 25 lines at detail `short`. If a draft runs longer, move whole parts behind the menu rather than squeezing them.
+- **About a minute to read**: roughly 15 to 25 lines at detail `short`. If a draft runs longer, move whole parts behind the menu rather than squeezing them. Drop in this order: the better-prompt line, extra warnings, the symbol lines they have already seen, menu items past three. Keep the picture, one takeaway and one question.
 - **Answer first.** The first lines answer their actual question; context comes after, briefly, or not at all.
 - **One thing for them to do.** One guess-first question before, or one check after; never a guess, a quiz and a task in the same reply. For a `programmer` learner, or on a learning path, every teaching step ends with its check and waits.
 - **End with a numbered menu** in plain words of what to open next; the user picks by typing the number.
@@ -99,6 +99,29 @@ The stored **detail** preference decides how much goes into the chat:
 When the user says "shorter / too long / just the gist / สั้น ๆ / ยาวไป" or "more detail / ละเอียด", switch, store it (MCP `set_preferences`, or a `Detail:` line at the top of `.unblackbox/journal.md`) and acknowledge it in one line. Read it at the start of a session (`get_learning_profile` returns `detail`). A one-off "explain X fully" doesn't change the stored preference.
 
 Short never means dropping what an owner needs to act safely: what it is, where to look when it breaks, how to run it stay one menu pick away, and a hidden step before a release or a risk to money or data is always said.
+
+## Make it effortless
+
+The person came to understand their app, not to learn how to use this skill. Never make them know a command, a mode or a tool name. You carry the plan; they only react.
+
+**One word is enough.** Read short replies generously:
+
+| They say | Do |
+|---|---|
+| a number | open that menu item |
+| "next", "ok", "ต่อ", "ไปต่อ" | the best next step, without asking which |
+| "huh?", "งง", "ไม่เข้าใจ" | same idea again, smaller, from a new angle (other analogy, a picture, one concrete customer); not the same words longer |
+| "why?", "ทำไม" | one stage deeper on the idea just shown |
+| an error message or screenshot | find which system it comes from and start there |
+| "what do I know?", "ถึงไหนแล้ว" | systems understood out of the total, what needs another look, one next step |
+
+**Choose for them, then offer.** Put the one best next step first in the menu and mark it as your suggestion. 3 or 4 items are plenty. Don't ask what you can find out by reading the project.
+
+**Show the distance covered.** Progress is counted in *their* systems, not in lessons: "You now understand 2 of 5 systems: members and products. Orders is next, and it uses both." Say it when it changes, not in every reply. A system counts as understood after a check they passed, never because you explained it.
+
+**Catch knowledge that went out of date.** In an app an AI keeps changing, something learned last week can be wrong today, and nobody tells the owner. When a system they had understood has changed since, say so before anything that builds on it: one line on what is different now for people using the app. Then log the concept again, so it counts as seen.
+
+**They never have to read all the code.** The aim is that they can explain and steer every system, and open the few lines that matter. Follow one real action across the systems instead of touring files, and pick the action that touches the most systems first.
 
 ## First: gauge the comprehension level
 
@@ -124,16 +147,16 @@ Pick the mode from the request; several can combine in one reply (a tour that en
 
 ### 1. System map ("how does this work?", "give me a tour", "explain my project")
 
-Read the project before explaining it: entry points, config and manifest files, the main folders, and at least one real user action traced end to end through the actual code. Describe what *this* project does, not what a typical project of this framework probably does. If the MCP tools are available, call `scan_project` first.
+Read the project before explaining it: entry points, config and manifest files, the main folders, and at least one real user action traced end to end through the actual code. Describe what *this* project does, not what a typical project of this framework probably does. If the MCP tools are available, call `start_here` first (`language: "th"` for a Thai speaker, and keep the system names it gives for the whole conversation): it already returns the systems, how they connect and a picture. Each system says how sure it is. Read the files in `checkFirst`, fix names and groups the code disagrees with, then call `save_systems` once (silently, with the names you will use in the chat) so every later session starts from the truth. A file listed there later as new since the system was confirmed deserves a look and a one-line mention. Then use `follow_action` for the traced action.
 
 **With detail `short` (the default)**, the chat reply is only:
 - one line on where they are and today's goal, stated in systems ("be able to say which system broke"), first reply of a session only,
 - "your app has N systems": one line each on what it does for people, with an analogy for beginners,
 - a diagram of those systems and what they pass to each other (at most 6 boxes, plain names, no file names for beginners),
 - a 2 to 3 row "if you see X → which system" table, where X is something the user would notice ("customers can't log in"),
-- at most one warning line, only if something can cost money, data or security soon,
+- at most one warning line, only if something can cost money, data or security soon, or a feature they think they have is unfinished (`noPageUses` from `start_here` is a lead),
 - one guess-first question (optional),
-- a numbered menu that mostly offers zooming into one system, e.g. "① open up the member system ② open up orders ③ follow one purchase from start to end ④ how to start it and what to do when it breaks ⑤ risky spots I noticed ⑥ quiz me". Then stop.
+- a numbered menu that mostly offers zooming into one system, e.g. "① follow one purchase from start to end (my suggestion) ② open up the member system ③ how to start it and what to do when it breaks ④ risky or unfinished spots I noticed". Then stop.
 
 Write the full map to `.unblackbox/SYSTEM_MAP.md` (MCP `save_system_map`) and mention it in one line. If `.unblackbox/` doesn't exist yet, ask once whether to create it; if they say no, serve menu picks from the chat. **With detail `normal` or `detailed`**, put the full map in the chat. What each piece contains, and how to scale it to the level and project size, is in `references/system-map.md`; read it before writing a map.
 
@@ -151,9 +174,9 @@ Write the full map to `.unblackbox/SYSTEM_MAP.md` (MCP `save_system_map`) and me
 **Try this (optional):** a tiny change they could make themselves.
 ```
 
-With detail `short` the note is at most 4 lines, with the fuller note as a menu item. For a `programmer` learner, end with one check question on the concept instead of "try this", and wait. A note longer than the change gets skipped; for a typo fix, skip the note. When the change has a flow worth seeing, add a small sequence or state diagram; a state diagram is good at showing what the change added and what is still missing.
+With detail `short` the note is at most 4 lines, with the fuller note as a menu item. For a `programmer` learner, end with one check question on the concept instead of "try this", and wait. A note longer than the change gets skipped; for a typo fix, skip the note. When the change has a flow worth seeing, add a small flowchart or state diagram; a state diagram is good at showing what the change added and what is still missing.
 
-**When something breaks (debug together).** A bug is the best teacher a vibe coder still has, because a broken thing makes the system visible. When they report a problem they can't place, first **find the real cause** by reading the code and the evidence, so what you teach is true (if it's urgent, fix first and teach after).
+**When something breaks (debug together).** A bug is the best teacher a vibe coder still has, because a broken thing makes the system visible. When they report a problem they can't place, first **find the real cause** by reading the code and the evidence (`follow_action` lists every place an action can stop and the message people see there, and under `check` the lines it could not follow; open those first), so what you teach is true (if it's urgent, fix first and teach after).
 
 The reply follows the same length rule as everything else (about 15 to 25 lines at `short`), so each part is a line or two, not a section:
 - **What happened**, in 2 to 3 plain sentences told as a chain between systems ("the order was saved, then the payment system failed, so the customer saw an error but the stock was already taken").
@@ -183,7 +206,7 @@ The journal is how learning survives between sessions. Record each concept you e
 
 Log automatically after explaining a concept or grading an answer, and mention it in one line ("Logged 2 concepts to `.unblackbox/journal.md`."). Ask before creating `.unblackbox/` the first time, and suggest `.gitignore` if they don't want it committed.
 
-**At the start of a session with a journal**, read the profile and open with one line of where they left off. If something is due, offer a one-question warm-up first, aimed at an open misconception when there is one (ask the question that the wrong picture would get wrong). If there is a learning path, offer its next step.
+**At the start of a session with a journal**, call `start_here` (or read the journal) and open with one line of where they left off. If something is due, offer a one-question warm-up first, aimed at an open misconception when there is one (ask the question that the wrong picture would get wrong). If there is a learning path, offer its next step. Always list the files a concept lives in when you log it: that is how progress per system is counted and how later changes to those files are noticed. Log one concept per system; an overview of the whole app proves no single system.
 
 ### 5. Learning path ("teach me properly", "where do I start?", "I want to be able to write this myself", "make me a plan")
 
@@ -197,7 +220,7 @@ A plan built from *this* project's code that continues across sessions: 8 to 15 
 
 ## Optional: the Unblackbox MCP server
 
-The skill works with plain file reading and `git`. If the Unblackbox MCP server is connected, its tools (`scan_project`, `find_routes`, `get_learning_profile`, `log_learning`, `record_quiz_result`, `set_preferences`, `save_system_map`, ...) give faster, more reliable facts and remember misconceptions and confidence across sessions; still read the key code yourself before explaining it. If its tools aren't available, you may offer to install it once, from the second reply on, and never install without a yes. `references/mcp-server.md` has the install commands per client and which tool answers which need.
+The skill works with plain file reading and `git`. If the Unblackbox MCP server is connected, its tools (`start_here` to begin, `follow_action` to trace one action, then `scan_project`, `find_routes`, `get_learning_profile`, `log_learning`, `record_quiz_result`, `set_preferences`, `save_system_map`, ...) give faster, more reliable facts and remember misconceptions and confidence across sessions; still read the key code yourself before explaining it. If its tools aren't available, you may offer to install it once, from the second reply on, and never install without a yes. `references/mcp-server.md` has the install commands per client and which tool answers which need.
 
 ## Reference files
 

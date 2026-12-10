@@ -27,7 +27,7 @@ test("exploration and learning tools", async () => {
     return JSON.parse(r.content[0].text);
   };
   try {
-    assert.equal((await client.listTools()).tools.length, 24);
+    assert.equal((await client.listTools()).tools.length, 27);
 
     const routes = await call("find_routes", { path: dir });
     const post = routes.routes.find((r: any) => r.method === "POST" && r.path === "/api/orders");
