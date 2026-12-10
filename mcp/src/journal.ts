@@ -2,6 +2,7 @@
 // Part of Unblackbox. Licensed under the Unblackbox Personal Use License (see LICENSE).
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { backupIfBroken, writeAtomic } from "./store.js";
 
 export interface Concept {
   name: string;
@@ -82,16 +83,15 @@ export async function loadConcepts(root: string): Promise<ConceptsFile> {
     }
     return data;
   } catch {
-    // A broken file (e.g. a hand edit with a typo) must not be silently overwritten by the next save:
-    // keep a copy next to it so nothing the learner recorded is lost.
-    const backup = path.join(dirOf(root), `concepts.broken-${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
-    await fs.copyFile(file, backup).catch(() => { /* best effort */ });
+    // Reading never writes: saveConcepts keeps a copy of the broken file before replacing it.
     return { version: 1, concepts: {} };
   }
 }
 
 async function saveConcepts(root: string, data: ConceptsFile) {
-  await fs.writeFile(path.join(dirOf(root), "concepts.json"), JSON.stringify(data, null, 2) + "\n", "utf8");
+  const file = path.join(dirOf(root), "concepts.json");
+  await backupIfBroken(file);
+  await writeAtomic(file, JSON.stringify(data, null, 2) + "\n");
 }
 
 async function appendJournal(root: string, heading: string, body: string) {
@@ -235,7 +235,7 @@ export async function saveLearningPath(root: string, input: { goal: string; targ
     "",
   ].join("\n");
   const file = path.join(dirOf(root), "LEARNING_PATH.md");
-  await fs.writeFile(file, md, "utf8");
+  await writeAtomic(file, md);
   await appendJournal(root, `path · ${input.steps.length} steps`, `${input.goal}${input.target ? ` → ${input.target}` : ""}`);
   return { path: file, ...prog };
 }
@@ -244,7 +244,7 @@ export async function saveLearningPath(root: string, input: { goal: string; targ
 export async function saveSystemMap(root: string, markdown: string, summary?: string) {
   await ensureRoot(root);
   const file = path.join(dirOf(root), "SYSTEM_MAP.md");
-  await fs.writeFile(file, markdown.trim() + "\n", "utf8");
+  await writeAtomic(file, markdown.trim() + "\n");
   await appendJournal(root, "system map saved", `${summary ? summary + "\n" : ""}Full map: \`.unblackbox/SYSTEM_MAP.md\``);
   return { path: file, bytes: Buffer.byteLength(markdown) };
 }
@@ -339,6 +339,6 @@ export async function exportStudyGuide(root: string) {
   if (journal) md.push("## Journal", "", journal.replace(/^# .*\n/, "").trim(), "");
   const out = path.join(dirOf(root), "STUDY_GUIDE.md");
   await fs.mkdir(dirOf(root), { recursive: true });
-  await fs.writeFile(out, md.join("\n"), "utf8");
+  await writeAtomic(out, md.join("\n"));
   return { path: out, concepts: concepts.length, diagrams: visuals.length };
 }

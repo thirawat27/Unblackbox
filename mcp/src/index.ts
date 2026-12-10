@@ -10,6 +10,7 @@ import { exportStudyGuide, getProfile, logLearning, recordQuiz, recordTeachback,
 import { dependencyGraph, explainDependencies, findRisks, findRoutes, findSymbol, gitHistory, listEnvVars, outlineFile, readingOrder } from "./explore.js";
 import { explainTerm } from "./glossary.js";
 import { getGuide, type Mode } from "./guide.js";
+import { withLock } from "./store.js";
 import { buildLearningMap, saveVisual } from "./visuals.js";
 import { readFileSync } from "node:fs";
 
@@ -40,14 +41,29 @@ const misconceptionArg = z.string().optional().describe("The wrong mental model 
 const fixedMisconceptionArg = z.string().optional().describe("An open misconception (same text as stored) that this answer shows is now fixed; removes it.");
 const json = (data: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] });
 const fail = (e: unknown) => ({ content: [{ type: "text" as const, text: `Error: ${e instanceof Error ? e.message : String(e)}` }], isError: true });
-const ro = { readOnlyHint: true } as const;
+
+// What each tool does to the user's files, so a client can decide when to ask first. All four hints are always set.
+// No tool uses the network, so openWorldHint is false everywhere. The tests check that READ tools really write nothing.
+/** Only reads. */
+const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+/** Adds to the learning journal. Every entry stays in journal.md, so nothing is lost, but calling twice records twice. */
+const RECORD = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
+/** Rebuilds a file generated from the journal. Calling again gives the same file. */
+const REBUILD = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+/** Replaces saved content whose old version is not kept, and also adds a journal entry. */
+const REPLACE_AND_RECORD = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false };
+/** Replaces saved content whose old version is not kept. Calling again with the same input changes nothing more. */
+const REPLACE = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false };
+
 const wrap = <T,>(fn: () => Promise<T>) => fn().then(json, fail);
+/** For tools that write: one at a time per project, then the learning map is rebuilt. */
+const record = <T,>(root: string, fn: () => Promise<T>) => wrap(() => withLock(root, async () => { const r = await fn(); await buildLearningMap(root); return r; }));
 
 server.registerTool("get_teaching_guide", {
   title: "Get teaching guide",
   description: "Returns Unblackbox's teaching method for a mode: 'map' (explain a system), 'explain' (explain code changes), 'quiz', 'journal', 'levels' (comprehension scale L0-L5), 'pedagogy' (learning-science principles), 'visuals' (which diagram for which idea), 'path' (teaching in depth and learning paths), or 'overview' (everything). Read it before teaching so explanations follow the method.",
   inputSchema: { mode: z.enum(["overview", "map", "explain", "quiz", "journal", "levels", "pedagogy", "visuals", "path"]) },
-  annotations: { readOnlyHint: true },
+  annotations: READ,
 }, async ({ mode }) => ({ content: [{ type: "text", text: getGuide(mode as Mode) }] }));
 
 server.registerTool("scan_project", {
@@ -57,7 +73,7 @@ server.registerTool("scan_project", {
     path: pathArg,
     maxDepth: z.number().int().min(1).max(5).optional().describe("Folder depth for the tree (default 2)"),
   },
-  annotations: { readOnlyHint: true },
+  annotations: READ,
 }, async ({ path, maxDepth }) => {
   try { return json(await scanProject(path, { maxDepth })); } catch (e) { return fail(e); }
 });
@@ -70,7 +86,7 @@ server.registerTool("explain_changes", {
     base: z.string().optional().describe("Commit or branch to compare the working tree against"),
     maxChars: z.number().int().min(1000).max(200000).optional().describe("Diff size cap (default 40000)"),
   },
-  annotations: { readOnlyHint: true },
+  annotations: READ,
 }, async ({ path, base, maxChars }) => {
   try { return json(await collectChanges(path, { base, maxChars })); } catch (e) { return fail(e); }
 });
@@ -79,7 +95,7 @@ server.registerTool("get_learning_profile", {
   title: "Get learning profile",
   description: "Reads the project's learning journal (.unblackbox/): current comprehension level, preferred detail (short/normal/detailed; short is the default), concepts learned with mastery 0-5, concepts due for review (spaced repetition; concepts with an open misconception first), open misconceptions, confidence calibration, the learning goal and path, and recent journal entries. Call at the start of a learning session.",
   inputSchema: { path: pathArg },
-  annotations: { readOnlyHint: true },
+  annotations: READ,
 }, async ({ path }) => {
   try { return json(await getProfile(path)); } catch (e) { return fail(e); }
 });
@@ -94,9 +110,8 @@ server.registerTool("log_learning", {
     files: z.array(z.string()).optional().describe("Project-relative files where the concept appears"),
     kind: z.enum(["explained", "note"]).optional(),
   },
-}, async (args) => {
-  try { const r = await logLearning(args.path, args); await buildLearningMap(args.path); return json(r); } catch (e) { return fail(e); }
-});
+  annotations: RECORD,
+}, async (args) => record(args.path, () => logLearning(args.path, args)));
 
 server.registerTool("record_quiz_result", {
   title: "Record quiz result",
@@ -112,25 +127,22 @@ server.registerTool("record_quiz_result", {
     misconception: misconceptionArg,
     fixedMisconception: fixedMisconceptionArg,
   },
-}, async (args) => {
-  try { const r = await recordQuiz(args.path, args); await buildLearningMap(args.path); return json(r); } catch (e) { return fail(e); }
-});
+  annotations: RECORD,
+}, async (args) => record(args.path, () => recordQuiz(args.path, args)));
 
 server.registerTool("set_level", {
   title: "Set comprehension level",
   description: "Stores the user's current comprehension level for this project (0 = black box ... 5 = could rebuild it; see get_teaching_guide('levels')).",
   inputSchema: { path: pathArg, level: z.number().int().min(0).max(5), note: z.string().optional() },
-}, async ({ path, level, note }) => {
-  try { const r = await setLevel(path, level, note); await buildLearningMap(path); return json(r); } catch (e) { return fail(e); }
-});
+  annotations: RECORD,
+}, async ({ path, level, note }) => record(path, () => setLevel(path, level, note)));
 
 server.registerTool("set_preferences", {
   title: "Set reply length and learning goal",
   description: "Remembers, for this user and project, how long replies should be and what they are learning for. detail: 'short' (default): one main idea, about a minute to read, plus a numbered menu of what to open next, with the full material saved to a file. 'normal': the standard structure, kept tight. 'detailed': everything in the chat. Call when the user says things like 'shorter', 'too long', 'just the gist', 'more detail', 'explain everything'. goal: 'owner' (run and steer the app, change it through an AI) or 'programmer' (understand the code deeply and write it: go down the depth ladder, show real code, check before moving on). Give either or both.",
   inputSchema: { path: pathArg, detail: z.enum(["short", "normal", "detailed"]).optional(), goal: z.enum(["owner", "programmer"]).optional() },
-}, async ({ path, detail, goal }) => {
-  try { return json(await setPreferences(path, { detail, goal })); } catch (e) { return fail(e); }
-});
+  annotations: RECORD,
+}, async ({ path, detail, goal }) => wrap(() => withLock(path, () => setPreferences(path, { detail, goal }))));
 
 server.registerTool("save_learning_path", {
   title: "Save a learning path",
@@ -148,15 +160,15 @@ server.registerTool("save_learning_path", {
       check: z.string().optional().describe("The question or task that proves the step"),
     })).min(1).max(40),
   },
-}, async (args) => wrap(async () => { const r = await saveLearningPath(args.path, args); await buildLearningMap(args.path); return r; }));
+  annotations: REPLACE_AND_RECORD,
+}, async (args) => record(args.path, () => saveLearningPath(args.path, args)));
 
 server.registerTool("save_system_map", {
   title: "Save the full system map",
   description: "Writes the complete system map (Markdown with Mermaid diagrams: summary, architecture, traced flow, data, where-to-change, run/debug/release, concepts, danger zones) to .unblackbox/SYSTEM_MAP.md, so the chat reply can stay short and the user can read the rest when they want. Creates .unblackbox/ if missing.",
   inputSchema: { path: pathArg, markdown: z.string().min(1), summary: z.string().optional().describe("One line for the journal") },
-}, async ({ path, markdown, summary }) => {
-  try { return json(await saveSystemMap(path, markdown, summary)); } catch (e) { return fail(e); }
-});
+  annotations: REPLACE_AND_RECORD,
+}, async ({ path, markdown, summary }) => wrap(() => withLock(path, () => saveSystemMap(path, markdown, summary))));
 
 server.registerTool("save_visual", {
   title: "Save a diagram to the learning map",
@@ -169,70 +181,69 @@ server.registerTool("save_visual", {
     caption: z.string().min(1).describe("How to read the diagram, 1-2 sentences in the user's language"),
     files: z.array(z.string()).optional(),
   },
-}, async (args) => {
-  try { return json(await saveVisual(args.path, args)); } catch (e) { return fail(e); }
-});
+  annotations: REPLACE,
+}, async (args) => wrap(() => withLock(args.path, () => saveVisual(args.path, args))));
 
 // ---------------------------------------------------------------- exploration tools
 
 server.registerTool("find_routes", {
   title: "List API routes / endpoints",
   description: "Finds the app's HTTP routes (Express-style, Next.js route handlers and pages/api, FastAPI/Flask decorators, Django urls) with method, full path, file:line and guards/middleware, flags unprotected write routes, and returns a Mermaid diagram. Great for 'what can this app do' and 'which endpoints need login'.",
-  inputSchema: { path: pathArg }, annotations: ro,
+  inputSchema: { path: pathArg }, annotations: READ,
 }, async ({ path }) => wrap(() => findRoutes(path)));
 
 server.registerTool("outline_file", {
   title: "Outline one file",
   description: "Outline of a single file: functions, classes, types and routes with line numbers, imports/exports, which project files it imports and which import it, and its role (hub, leaf/entry, regular). Use before explaining a file.",
-  inputSchema: { path: pathArg, file: z.string().describe("Project-relative file path") }, annotations: ro,
+  inputSchema: { path: pathArg, file: z.string().describe("Project-relative file path") }, annotations: READ,
 }, async ({ path, file }) => wrap(() => outlineFile(path, file)));
 
 server.registerTool("find_symbol", {
   title: "Find where something is defined and used",
   description: "Finds the definition(s) and usages (file:line + code) of a function, variable, class or env var name across the project. Use to answer 'where is X used?' or to show the blast radius of a change.",
-  inputSchema: { path: pathArg, name: z.string().describe("Identifier, e.g. createOrder or JWT_SECRET") }, annotations: ro,
+  inputSchema: { path: pathArg, name: z.string().describe("Identifier, e.g. createOrder or JWT_SECRET") }, annotations: READ,
 }, async ({ path, name }) => wrap(() => findSymbol(path, name)));
 
 server.registerTool("dependency_graph", {
   title: "Import graph around a file",
   description: "Mermaid graph of what a file imports and what imports it (depth 1-3), with the file highlighted. Shows what could break if the file changes.",
-  inputSchema: { path: pathArg, file: z.string(), depth: z.number().int().min(1).max(3).optional() }, annotations: ro,
+  inputSchema: { path: pathArg, file: z.string(), depth: z.number().int().min(1).max(3).optional() }, annotations: READ,
 }, async ({ path, file, depth }) => wrap(() => dependencyGraph(path, file, depth)));
 
 server.registerTool("list_env_vars", {
   title: "List environment variables",
   description: "Lists environment variables the code reads (process.env, import.meta.env, os.environ/getenv) with files, defaults, secret vs config, whether .env.example documents them, and warnings for secrets with hard-coded fallbacks. Useful for 'why does it break on the server?'.",
-  inputSchema: { path: pathArg }, annotations: ro,
+  inputSchema: { path: pathArg }, annotations: READ,
 }, async ({ path }) => wrap(() => listEnvVars(path)));
 
 server.registerTool("explain_dependencies", {
   title: "Explain installed libraries",
   description: "Lists dependencies from package.json / requirements.txt with a one-line plain-language purpose for each known library, and flags unknown ones.",
-  inputSchema: { path: pathArg }, annotations: ro,
+  inputSchema: { path: pathArg }, annotations: READ,
 }, async ({ path }) => wrap(() => explainDependencies(path)));
 
 server.registerTool("find_risks", {
   title: "Find risky patterns (learning hints)",
   description: "Pattern-based scan for things a learner should know about: hard-coded secrets and secret fallbacks, live API keys, SQL built from strings, eval, raw HTML injection, CORS wildcard, token in localStorage, unvalidated request data, leaked error details, debug mode, disabled TLS checks, TODO/FIXME. Each finding has file:line and why it matters. Not a security audit.",
-  inputSchema: { path: pathArg }, annotations: ro,
+  inputSchema: { path: pathArg }, annotations: READ,
 }, async ({ path }) => wrap(() => findRisks(path)));
 
 server.registerTool("git_history", {
   title: "Project or file history",
   description: "Recent commits (date, author, message, size), total commits, first commit date and 'hotspot' files changed most often; or the history of one file. Helps explain how the project evolved and which parts are central or fragile.",
-  inputSchema: { path: pathArg, file: z.string().optional(), limit: z.number().int().min(1).max(100).optional() }, annotations: ro,
+  inputSchema: { path: pathArg, file: z.string().optional(), limit: z.number().int().min(1).max(100).optional() }, annotations: READ,
 }, async ({ path, file, limit }) => wrap(() => gitHistory(path, { file, limit })));
 
 server.registerTool("reading_order", {
   title: "Suggested reading order",
   description: "An ordered list of files to read to understand the codebase: entry points first, then what they import (shared building blocks early), then frontend files loaded by the browser. Each step says why.",
-  inputSchema: { path: pathArg, max: z.number().int().min(3).max(40).optional() }, annotations: ro,
+  inputSchema: { path: pathArg, max: z.number().int().min(3).max(40).optional() }, annotations: READ,
 }, async ({ path, max }) => wrap(() => readingOrder(path, max)));
 
 server.registerTool("explain_term", {
   title: "Explain a technical term",
   description: "Built-in beginner glossary (~50 terms: API, middleware, JWT, transaction, migration, CORS, webhook...) with a Thai and an English plain-language definition, an everyday analogy and related terms. Call with no term to list all.",
-  inputSchema: { term: z.string().optional() }, annotations: ro,
+  inputSchema: { term: z.string().optional() }, annotations: READ,
 }, async ({ term }) => json(explainTerm(term)));
 
 // ---------------------------------------------------------------- learning tools
@@ -244,19 +255,22 @@ server.registerTool("record_teachback", {
     verdict: z.enum(["solid", "partial", "misconception"]), feedback: z.string().optional(), stage: stageArg,
     misconception: misconceptionArg, fixedMisconception: fixedMisconceptionArg,
   },
-}, async (args) => wrap(async () => { const r = await recordTeachback(args.path, args); await buildLearningMap(args.path); return r; }));
+  annotations: RECORD,
+}, async (args) => record(args.path, () => recordTeachback(args.path, args)));
 
 server.registerTool("export_study_guide", {
   title: "Export a study guide",
   description: "Compiles the learning journal, concepts (weakest first, with mastery), diagrams and a self-test checklist into .unblackbox/STUDY_GUIDE.md, a single file the user can read, print or share.",
   inputSchema: { path: pathArg },
-}, async ({ path }) => wrap(() => exportStudyGuide(path)));
+  annotations: REBUILD,
+}, async ({ path }) => wrap(() => withLock(path, () => exportStudyGuide(path))));
 
 server.registerTool("open_learning_map", {
   title: "Rebuild the learning map",
   description: "Rebuilds .unblackbox/learning-map.html (diagrams, concepts with mastery bars, journal) and returns its path so the user can open it in a browser.",
   inputSchema: { path: pathArg },
-}, async ({ path }) => wrap(async () => ({ path: await buildLearningMap(path) })));
+  annotations: REBUILD,
+}, async ({ path }) => wrap(() => withLock(path, async () => ({ path: await buildLearningMap(path) }))));
 
 // Prompts: show up as slash commands in clients that support MCP prompts.
 const promptText = (mode: Mode, task: string) => ({

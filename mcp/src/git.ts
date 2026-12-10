@@ -8,10 +8,24 @@ import { safeProjectFile } from "./paths.js";
 
 const exec = promisify(execFile);
 
-async function git(cwd: string, args: string[]): Promise<string> {
-  const { stdout } = await exec("git", args, { cwd, maxBuffer: 50 * 1024 * 1024, windowsHide: true });
+/** Runs git directly (execFile, no shell), so arguments are never interpreted as shell commands.
+ *  --no-optional-locks stops commands like status from refreshing .git/index: the tools using this are read-only. */
+export async function git(cwd: string, args: string[]): Promise<string> {
+  const { stdout } = await exec("git", ["--no-optional-locks", ...args], { cwd, maxBuffer: 50 * 1024 * 1024, windowsHide: true });
   return stdout;
 }
+
+/** Turns a commit, branch or tag into its commit hash. Passing the raw text to git diff would let a value such as
+ *  "--output=file" act as an option and overwrite that file. */
+async function resolveCommit(cwd: string, ref: string): Promise<string> {
+  if (!ref.startsWith("-")) {
+    try { return (await git(cwd, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`])).trim(); } catch { /* unknown ref */ }
+  }
+  throw new Error(`Unknown commit or branch: ${ref}`);
+}
+
+// Never run a diff or text-conversion program that the repository's git config names.
+const DIFF = ["diff", "--no-ext-diff", "--no-textconv"];
 
 export interface ChangedFile { file: string; status: string; added: number; removed: number }
 
@@ -40,7 +54,7 @@ export async function collectChanges(root: string, opts: { base?: string; maxCha
   const hasHead = await git(abs, ["rev-parse", "--verify", "HEAD"]).then(() => true, () => false);
   let range: string[];
   let comparedTo: string;
-  if (opts.base) { range = [opts.base]; comparedTo = `${opts.base} → working tree`; }
+  if (opts.base) { range = [await resolveCommit(abs, opts.base)]; comparedTo = `${opts.base} → working tree`; }
   else if (!hasHead) { range = []; comparedTo = "no commits yet (showing untracked files)"; }
   else {
     const dirty = (await git(abs, ["status", "--porcelain"])).trim().length > 0;
@@ -55,8 +69,8 @@ export async function collectChanges(root: string, opts: { base?: string; maxCha
   const files: ChangedFile[] = [];
   let diff = "";
   if (range.length) {
-    const numstat = await git(abs, ["diff", "--numstat", ...range]);
-    const status = await git(abs, ["diff", "--name-status", ...range]);
+    const numstat = await git(abs, [...DIFF, "--numstat", ...range]);
+    const status = await git(abs, [...DIFF, "--name-status", ...range]);
     const statusMap = new Map<string, string>();
     for (const line of status.split("\n").filter(Boolean)) {
       const [s, ...rest] = line.split("\t");
@@ -67,7 +81,7 @@ export async function collectChanges(root: string, opts: { base?: string; maxCha
       const file = rest.join("\t").replace(/.*=> /, "").replace(/[{}]/g, "");
       files.push({ file, status: statusMap.get(file) ?? "modified", added: Number(a) || 0, removed: Number(r) || 0 });
     }
-    diff = await git(abs, ["diff", "--unified=3", "--no-color", ...range]);
+    diff = await git(abs, [...DIFF, "--unified=3", "--no-color", ...range]);
   }
 
   const untracked = (await git(abs, ["ls-files", "--others", "--exclude-standard"])).split("\n").filter(Boolean);

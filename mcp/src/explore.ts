@@ -3,16 +3,13 @@
 // Code-exploration tools: facts a teacher needs before explaining a system.
 // All heuristics are regex-based and work across programming languages.
 // They report file:line so the assistant can read the real code before teaching.
-import { execFile } from "node:child_process";
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { promisify } from "node:util";
 import { buildImportGraph, CODE_EXT, findEntryPoints, JS_EXT, KNOWN_DEPS, readText, walk, type FileInfo } from "./scan.js";
 import { findDefinitions, importSpecs } from "./languages.js";
 import { DEP_INFO, readPackages } from "./manifests.js";
+import { git as runGit } from "./git.js";
 import { projectRelative, safeProjectFile } from "./paths.js";
-
-const exec = promisify(execFile);
 
 interface Loaded { abs: string; files: FileInfo[]; texts: Map<string, string> }
 
@@ -340,7 +337,7 @@ export async function findRisks(root: string, maxPerRule = 8) {
 
 export async function gitHistory(root: string, opts: { file?: string; limit?: number } = {}) {
   const abs = path.resolve(root);
-  const git = async (args: string[]) => (await exec("git", args, { cwd: abs, maxBuffer: 20 * 1024 * 1024, windowsHide: true })).stdout;
+  const git = (args: string[]) => runGit(abs, args);
   try { await git(["rev-parse", "HEAD"]); } catch { throw new Error(`No git history in ${abs} (not a repo, or no commits yet).`); }
   const limit = opts.limit ?? 20;
   const fileArgs = opts.file ? ["--follow", "--", projectRelative(abs, opts.file)] : [];

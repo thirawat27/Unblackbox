@@ -3,6 +3,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { conceptKey, getProfile } from "./journal.js";
+import { backupIfBroken, writeAtomic } from "./store.js";
 
 export interface Visual { key: string; title: string; kind: string; mermaid: string; caption: string; files: string[]; updated: string }
 
@@ -25,7 +26,8 @@ export async function saveVisual(root: string, v: { title: string; kind?: string
   const entry: Visual = { key, title: v.title, kind: v.kind ?? "diagram", mermaid: v.mermaid.trim(), caption: v.caption, files: v.files ?? [], updated: new Date().toISOString() };
   const i = visuals.findIndex((x) => x.key === key);
   if (i >= 0) visuals[i] = entry; else visuals.push(entry);
-  await fs.writeFile(indexFile(root), JSON.stringify({ version: 1, visuals }, null, 2) + "\n", "utf8");
+  await backupIfBroken(indexFile(root));
+  await writeAtomic(indexFile(root), JSON.stringify({ version: 1, visuals }, null, 2) + "\n");
   const htmlPath = await buildLearningMap(root);
   return { key, replaced: i >= 0, count: visuals.length, htmlPath };
 }
@@ -98,6 +100,6 @@ export async function buildLearningMap(root: string): Promise<string> {
 </body></html>
 `;
   const out = path.join(dirOf(root), "learning-map.html");
-  await fs.writeFile(out, html, "utf8");
+  await writeAtomic(out, html);
   return out;
 }
