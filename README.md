@@ -1,5 +1,7 @@
 # Unblackbox
 
+[![M8ven Score](https://m8ven.ai/badge/mcp/thirawat27-unblackbox-xty6kg?v=d18dfb8c60aee70e2ad98c684e76e8ca)](https://m8ven.ai/mcp/thirawat27-unblackbox-xty6kg?s=readme)
+
 **Understand the code your AI writes.**
 
 AI coding tools can build a working app in an afternoon. The catch: the person who asked for it often has no idea how it works. When it breaks they can't describe the problem, can't judge whether the AI's fix is right, and can't change anything safely. When you wrote code by hand, every bug taught you something about the system. With AI writing the code, that learning disappears.
